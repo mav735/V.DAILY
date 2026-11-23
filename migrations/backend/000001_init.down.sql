@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS analytics_events;
+DROP TABLE IF EXISTS reminders;
+DROP TABLE IF EXISTS journal_notes;
+DROP TABLE IF EXISTS tasks;
+DROP TABLE IF EXISTS meals;
+DROP TABLE IF EXISTS expenses;
+DROP TABLE IF EXISTS expense_categories;
+DROP TABLE IF EXISTS calendar_events;
+DROP TABLE IF EXISTS entries;
+DROP TABLE IF EXISTS draft_items;
+DROP TABLE IF EXISTS drafts;
+DROP TABLE IF EXISTS users;

@@ -5,7 +5,8 @@
 
 namespace vdaily::controllers {
 
-// Liveness probe for docker HEALTHCHECK and monitoring (NFR-04).
+// Liveness probe for docker HEALTHCHECK and monitoring (NFR-04): 200 when the
+// database answers, 503 "degraded" when it does not.
 class HealthController : public drogon::HttpController<HealthController> {
    public:
     METHOD_LIST_BEGIN

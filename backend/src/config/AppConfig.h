@@ -9,6 +9,14 @@ namespace vdaily::config {
 // Process-wide settings read once from the environment at startup. Secrets
 // never live in config.json; Drogon's config file does not expand ${ENV}.
 struct AppConfig {
+    // PostgreSQL. Registered in main.cc; Drogon's config.json cannot read env.
+    std::string db_host{"127.0.0.1"};
+    int db_port{5432};
+    std::string db_name{"vdaily"};
+    std::string db_user{"vdaily"};
+    std::string db_password;
+    int db_connections{4};
+
     // Shared secret the tgbot sends in X-Internal-Token to /v1/internal/*.
     // Empty disables the internal API (503).
     std::string internal_api_secret;
