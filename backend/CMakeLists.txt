@@ -24,3 +24,9 @@ target_include_directories(vdaily_backend PRIVATE src)
 target_link_libraries(vdaily_backend PRIVATE Drogon::Drogon)
 
 install(TARGETS vdaily_backend RUNTIME DESTINATION bin)
+
+# Unit tests, opt-in: cmake -DBUILD_TESTING=ON
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests/unit)
+endif()

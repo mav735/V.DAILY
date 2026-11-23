@@ -1,0 +1,636 @@
+openapi: 3.1.0
+info:
+  title: V.DAILY API
+  version: 0.1.0
+  description: |
+    Backend API of V.DAILY MVP. Two surfaces:
+    `/v1/internal/*` is called only by the tgbot (X-Internal-Token),
+    `/v1/app/*` only by the Telegram Mini App (Authorization: tma <initData>).
+    Requirement IDs (FR-xx, NFR-xx) refer to docs/2.2_VDAILY_SRS.pdf.
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: health
+  - name: internal-users
+  - name: internal-drafts
+  - name: internal-reminders
+  - name: app
+
+paths:
+  /v1/health:
+    get:
+      tags: [health]
+      summary: Liveness probe (NFR-04)
+      security: []
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+
+  /v1/internal/users/start:
+    post:
+      tags: [internal-users]
+      summary: Upsert a user on /start and record the first contact (FR-01, FR-24)
+      security: [{ internalToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TelegramProfile" }
+      responses:
+        "200":
+          description: Existing user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "201":
+          description: New user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/internal/users/{tg_id}/timezone:
+    put:
+      tags: [internal-users]
+      summary: Set the user's IANA timezone (FR-25)
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TgId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TimezoneUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/internal/drafts:
+    post:
+      tags: [internal-drafts]
+      summary: Turn a text message into proposed entries (FR-02, FR-04..FR-06, FR-10, FR-27)
+      description: Nothing is saved as an entry until confirm. A text over 1000 characters is rejected with MESSAGE_TOO_LONG and no draft.
+      security: [{ internalToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id, text]
+              properties:
+                tg_id: { type: integer, format: int64 }
+                text: { type: string, description: "Up to 1000 characters (code points), spaces included." }
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "502": { $ref: "#/components/responses/UpstreamFailed" }
+
+  /v1/internal/drafts/voice:
+    post:
+      tags: [internal-drafts]
+      summary: Turn a voice message into proposed entries (FR-03, FR-26, FR-27)
+      description: The transcript goes through the same pipeline as text; the 1000-character limit is checked on the transcript before extraction.
+      security: [{ internalToken: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tg_id, file]
+              properties:
+                tg_id: { type: integer, format: int64 }
+                duration_sec: { type: integer, minimum: 0 }
+                file: { type: string, format: binary, description: "OGG/Opus as Telegram sends it." }
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "502": { $ref: "#/components/responses/UpstreamFailed" }
+
+  /v1/internal/drafts/{id}:
+    get:
+      tags: [internal-drafts]
+      summary: Current state of a draft
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+      responses:
+        "200":
+          description: Draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/internal/drafts/{id}/items/{item_id}:
+    patch:
+      tags: [internal-drafts]
+      summary: Edit the category or fields of one proposed entry (FR-07)
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+        - name: item_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id]
+              properties:
+                tg_id: { type: integer, format: int64 }
+                category: { $ref: "#/components/schemas/Category" }
+                fields: { $ref: "#/components/schemas/EntryFields" }
+      responses:
+        "200":
+          description: Updated draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/internal/drafts/{id}/clarify:
+    post:
+      tags: [internal-drafts]
+      summary: Answer the open clarification question (FR-10, FR-25)
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id, answer]
+              properties:
+                tg_id: { type: integer, format: int64 }
+                answer: { type: string, maxLength: 1000 }
+      responses:
+        "200":
+          description: Updated draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/internal/drafts/{id}/confirm:
+    post:
+      tags: [internal-drafts]
+      summary: Save every entry of the draft (FR-08, FR-11, FR-12)
+      description: One transaction. Idempotent - a repeated confirm of a saved draft returns 200 with the same saved entries and creates nothing.
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id]
+              properties:
+                tg_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draft_id, status, entry_ids]
+                properties:
+                  draft_id: { type: string, format: uuid }
+                  status: { type: string, enum: [saved] }
+                  entry_ids:
+                    type: array
+                    items: { type: string, format: uuid }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/internal/drafts/{id}/cancel:
+    post:
+      tags: [internal-drafts]
+      summary: Drop the draft, nothing is saved (FR-09)
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id]
+              properties:
+                tg_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/internal/reminders/due:
+    get:
+      tags: [internal-reminders]
+      summary: Reminders whose time has come, claimed for sending (FR-14)
+      security: [{ internalToken: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: Due reminders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Reminder" }
+
+  /v1/internal/reminders/{id}/sent:
+    post:
+      tags: [internal-reminders]
+      summary: Acknowledge a delivered reminder
+      security: [{ internalToken: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Acknowledged }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/app/me:
+    get:
+      tags: [app]
+      summary: Current Mini App user (FR-20)
+      security: [{ telegramInitData: [] }]
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/app/me/timezone:
+    put:
+      tags: [app]
+      summary: Set timezone from the Mini App (FR-25)
+      security: [{ telegramInitData: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TimezoneUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/app/today:
+    get:
+      tags: [app]
+      summary: Screen "Today" - entries of one local date (FR-21)
+      security: [{ telegramInitData: [] }]
+      parameters:
+        - name: date
+          in: query
+          description: Local date; defaults to today in the user's timezone.
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Day summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/app/calendar:
+    get:
+      tags: [app]
+      summary: Screen "Calendar" - events in a date range (FR-22)
+      security: [{ telegramInitData: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+      responses:
+        "200":
+          description: Events ordered by date and time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CalendarEvent" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/app/expenses:
+    get:
+      tags: [app]
+      summary: Screen "Finance" - expenses in a date range (FR-23)
+      security: [{ telegramInitData: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/To" }
+      responses:
+        "200":
+          description: Expenses and totals per category
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, totals]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Expense" }
+                  totals:
+                    type: array
+                    items:
+                      type: object
+                      required: [category, amount_minor]
+                      properties:
+                        category: { type: string }
+                        amount_minor: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    internalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+    telegramInitData:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "`tma <Telegram.WebApp.initData>`, verified by HMAC-SHA256 (NFR-09)."
+
+  parameters:
+    TgId:
+      name: tg_id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    DraftId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    From:
+      name: from
+      in: query
+      required: true
+      schema: { type: string, format: date }
+    To:
+      name: to
+      in: query
+      required: true
+      description: Inclusive. The range is at most 62 days.
+      schema: { type: string, format: date }
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing or invalid credentials
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Not found or owned by another user
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Draft is not in a state that allows this action
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unprocessable:
+      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    UpstreamFailed:
+      description: "SPEECH_NOT_RECOGNIZED or PROCESSING_FAILED (FR-26); nothing is saved"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [MESSAGE_TOO_LONG] }
+        message: { type: string }
+
+    Category:
+      type: string
+      enum: [calendar, finance, food, task, journal]
+      description: "Календарь, Финансы, Питание, Задачи, Дневник (FR-05)."
+
+    TelegramProfile:
+      type: object
+      required: [tg_id]
+      properties:
+        tg_id: { type: integer, format: int64 }
+        username: { type: string }
+        first_name: { type: string }
+        language_code: { type: string }
+
+    User:
+      type: object
+      required: [id, tg_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        tg_id: { type: integer, format: int64 }
+        first_name: { type: string }
+        timezone: { type: [string, "null"], description: "IANA name, null until the user picks one." }
+        created_at: { type: string, format: date-time }
+
+    TimezoneUpdate:
+      type: object
+      required: [timezone]
+      properties:
+        timezone: { type: string, examples: [Europe/Moscow] }
+
+    Draft:
+      type: object
+      required: [id, status, source, items]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [received, proposed, clarifying, saved, cancelled, failed] }
+        source: { type: string, enum: [text, voice] }
+        question:
+          type: [object, "null"]
+          description: Set while status is clarifying (FR-10).
+          properties:
+            item_id: { type: [string, "null"], format: uuid }
+            field: { type: string, examples: [amount, timezone] }
+            text: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DraftItem" }
+
+    DraftItem:
+      type: object
+      required: [id, position, category, fields, edited]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        category: { $ref: "#/components/schemas/Category" }
+        fields: { $ref: "#/components/schemas/EntryFields" }
+        missing: { type: array, items: { type: string } }
+        edited: { type: boolean, description: "True once the user changed it (M-03)." }
+
+    EntryFields:
+      description: Fields of one entry; the set depends on the category (SRS 2.4).
+      oneOf:
+        - { $ref: "#/components/schemas/CalendarFields" }
+        - { $ref: "#/components/schemas/FinanceFields" }
+        - { $ref: "#/components/schemas/FoodFields" }
+        - { $ref: "#/components/schemas/TaskFields" }
+        - { $ref: "#/components/schemas/JournalFields" }
+
+    CalendarFields:
+      type: object
+      required: [title, date]
+      properties:
+        title: { type: string, examples: ["Встреча с Андреем"] }
+        date: { type: string, format: date }
+        time: { type: [string, "null"], examples: ["15:00"] }
+        description: { type: [string, "null"] }
+        remind_before_minutes: { type: [integer, "null"], description: "Only when the user asked (FR-14)." }
+
+    FinanceFields:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor: { type: integer, format: int64, minimum: 1, description: "Kopecks; 500 RUB = 50000." }
+        currency: { type: string, enum: [RUB] }
+        category: { type: [string, "null"], examples: ["transport"] }
+        description: { type: [string, "null"] }
+        date: { type: string, format: date }
+
+    FoodFields:
+      type: object
+      required: [description]
+      properties:
+        description: { type: string, examples: ["борщ"] }
+        meal_type: { type: [string, "null"], enum: [breakfast, lunch, dinner, snack, null] }
+        quantity: { type: [string, "null"] }
+        kcal: { type: [number, "null"] }
+        protein_g: { type: [number, "null"] }
+        fat_g: { type: [number, "null"] }
+        carbs_g: { type: [number, "null"] }
+        portion_assumed: { type: boolean, description: "Portion size was assumed, values are approximate (FR-18)." }
+        date: { type: string, format: date }
+
+    TaskFields:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, examples: ["Оплатить интернет"] }
+        due_date: { type: [string, "null"], format: date }
+        due_time: { type: [string, "null"] }
+
+    JournalFields:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        related_date: { type: [string, "null"], format: date }
+
+    CalendarEvent:
+      allOf:
+        - { $ref: "#/components/schemas/CalendarFields" }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+
+    Expense:
+      allOf:
+        - { $ref: "#/components/schemas/FinanceFields" }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+
+    DayView:
+      type: object
+      required: [date, events, tasks, expenses, meals]
+      properties:
+        date: { type: string, format: date }
+        events: { type: array, items: { $ref: "#/components/schemas/CalendarEvent" } }
+        tasks:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/TaskFields" }
+              - type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  done: { type: boolean }
+        expenses: { type: array, items: { $ref: "#/components/schemas/Expense" } }
+        meals:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/FoodFields" }
+              - type: object
+                properties:
+                  id: { type: string, format: uuid }
+
+    Reminder:
+      type: object
+      required: [id, tg_id, remind_at, title]
+      properties:
+        id: { type: string, format: uuid }
+        tg_id: { type: integer, format: int64 }
+        remind_at: { type: string, format: date-time }
+        title: { type: string }
+        event_date: { type: string, format: date }
+        event_time: { type: [string, "null"] }
