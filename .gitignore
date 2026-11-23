@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# C++ build artifacts
+build/
+backend/build/
+backend/.cache/
+compile_commands.json
+*.o
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.clangd
+.claude/
+
+# Logs
+logs
+*.log

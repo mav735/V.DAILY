@@ -1,0 +1,11 @@
+name: vdaily
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/dockerfiles/backend.Dockerfile
+    image: vdaily-backend:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
