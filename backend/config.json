@@ -12,7 +12,7 @@
     "log": {
       "log_level": "INFO"
     },
-    "client_max_body_size": "1M",
+    "client_max_body_size": "2M",
     "use_gzip": true,
     "use_brotli": false
   }

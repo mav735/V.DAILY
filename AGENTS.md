@@ -17,4 +17,7 @@ The backend is Drogon v1.9.13, C++20. Read the framework docs before using a fea
 
 - Controllers are `HttpController<T>` with `METHOD_LIST_BEGIN/END`; handlers are `drogon::Task<HttpResponsePtr>` coroutines.
 - No `co_await` inside a ternary and no temporaries built inside a `co_await` full-expression: hoist them into named locals first (GCC destroys them twice).
+- Layers go one way: controllers -> services -> repositories. Controllers never hold SQL, services never touch HTTP types. See `docs/architecture.md`.
+- The backend never calls `api.telegram.org`. Only the tgbot talks to Telegram; anything the backend has to send (reminders) is queued in Postgres and drained by the bot through `/v1/internal/*`.
+- `/v1/app/*` handlers take the user only from `MiniAppAuthFilter::telegramId(req)`, never from the URL or body (NFR-08).
 - Requirements are traced by ID: mention the `FR-xx` / `NFR-xx` from `docs/2.2_VDAILY_SRS.pdf` in the header comment of the code that implements it.
