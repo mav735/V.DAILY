@@ -1,4 +1,5 @@
 #include <drogon/drogon.h>
+#include <drogon/orm/DbConfig.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -32,6 +33,26 @@ int main(int argc, char* argv[]) {
     const std::string config_path = (argc > 1) ? argv[1] : "config.json";
     drogon::app().loadConfigFile(config_path);
     vdaily::config::AppConfig::load();
+
+    // Register the database before run(): handlers fetch it by name "default".
+    {
+        const auto& cfg = vdaily::config::AppConfig::instance();
+        drogon::orm::PostgresConfig pg{
+            /*host*/ cfg.db_host,
+            /*port*/ static_cast<unsigned short>(cfg.db_port),
+            /*databaseName*/ cfg.db_name,
+            /*username*/ cfg.db_user,
+            /*password*/ cfg.db_password,
+            /*connectionNumber*/ static_cast<size_t>(cfg.db_connections),
+            /*name*/ "default",
+            /*isFast*/ false,
+            /*characterSet*/ "",
+            /*timeout*/ 5.0,
+            /*autoBatch*/ false,
+            /*connectOptions*/ {},
+        };
+        drogon::app().addDbClient(pg);
+    }
 
     // API-only service: never serve files from the working directory.
     drogon::app().setFileTypes({});
