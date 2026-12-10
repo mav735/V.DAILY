@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -18,7 +19,7 @@ struct AppConfig {
     int db_connections{4};
 
     // Shared secret the tgbot sends in X-Internal-Token to /v1/internal/*.
-    // Empty disables the internal API (503).
+    // Empty disables the internal API (503); a short one refuses to start.
     std::string internal_api_secret;
 
     // Bot token, used ONLY as the HMAC key to verify Mini App initData
@@ -28,10 +29,22 @@ struct AppConfig {
     // How old a Mini App initData (auth_date) may be before it is rejected.
     std::chrono::seconds miniapp_auth_max_age{24 * 60 * 60};
 
+    // Per Telegram user and minute: new drafts (text or voice, each one
+    // costs speech recognition / extraction) and Mini App requests. 0 = off.
+    int drafts_per_minute{20};
+    int miniapp_requests_per_minute{120};
+
+    // How often undecided drafts past expires_at are deleted (their text is
+    // personal data that was never confirmed).
+    std::chrono::seconds draft_purge_interval{600};
+
     // Origins allowed to call /v1/app/* from the browser (Mini App host).
     // Empty means the reverse proxy owns CORS.
     std::vector<std::string> cors_allowed_origins;
 
+    static constexpr std::size_t kMinSecretLength = 24;
+
+    // Throws std::invalid_argument naming the bad variable.
     static void load();
     static const AppConfig& instance();
 };

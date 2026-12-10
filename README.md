@@ -34,7 +34,9 @@ curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 
 Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
 
-Необязательные для backend: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`).
+`INTERNAL_API_SECRET` — не короче 24 символов (`openssl rand -hex 32`), иначе backend не стартует.
+
+Необязательные для backend: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`), `DRAFTS_PER_MINUTE` (20) и `MINIAPP_REQUESTS_PER_MINUTE` (120) — лимиты на пользователя, 0 выключает, `DRAFT_PURGE_INTERVAL_SECONDS` (600) — как часто удалять истёкшие черновики. Ограничения и меры защиты — в [`docs/architecture.md`](docs/architecture.md#ограничения-и-защита-данных).
 
 ## Окружения
 

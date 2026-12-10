@@ -53,7 +53,10 @@ Update parseUpdate(const Json::Value& raw) {
     // Edited messages, channel posts and the rest stay Ignored.
     if (!raw.isMember("message")) return u;
     const Json::Value& msg = raw["message"];
-    if (msg["chat"]["type"].asString() != "private" || !msg["from"].isObject()) return u;
+    // Other bots never get an answer: nothing to save, and no reply loops.
+    if (msg["chat"]["type"].asString() != "private" || !msg["from"].isObject() || msg["from"]["is_bot"].asBool()) {
+        return u;
+    }
     readSender(msg["from"], u);
     u.chat_id = msg["chat"]["id"].asInt64();
     u.message_id = msg["message_id"].asInt64();

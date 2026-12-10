@@ -183,4 +183,9 @@ drogon::Task<DraftService::DraftResult> DraftService::cancel(std::string draft_i
     co_return DraftResult{Error::None, std::move(updated), {}};
 }
 
+drogon::Task<std::size_t> DraftService::purgeExpired() {
+    DraftsRepository drafts{db_};
+    co_return co_await drafts.purgeExpired();
+}
+
 }  // namespace vdaily::services

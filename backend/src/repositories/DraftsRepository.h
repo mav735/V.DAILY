@@ -36,6 +36,11 @@ class DraftsRepository {
 
     drogon::Task<bool> expenseCategoryExists(std::string code);
 
+    // Deletes undecided drafts an hour past expires_at, with their items, for
+    // all users: the only query here that is not per owner. In that hour a
+    // late tap still gets DRAFT_EXPIRED rather than "not found".
+    drogon::Task<std::size_t> purgeExpired();
+
    private:
     std::shared_ptr<drogon::orm::DbClient> db_;
 };

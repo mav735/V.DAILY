@@ -66,6 +66,8 @@ DROGON_TEST(groups_edits_and_media) {
         "chat":{"id":5,"type":"private"},"text":"hi"}})")).kind == Update::Kind::Ignored);
     CHECK(parseUpdate(json(R"({"update_id":6,"message":{"message_id":1,"from":{"id":5},
         "chat":{"id":5,"type":"private"},"photo":[{"file_id":"P"}]}})")).kind == Update::Kind::Unsupported);
+    CHECK(parseUpdate(json(R"({"update_id":9,"message":{"message_id":1,"from":{"id":5,"is_bot":true},
+        "chat":{"id":5,"type":"private"},"text":"hi"}})")).kind == Update::Kind::Ignored);
     // A lone "/" is text, not a command.
     CHECK(parseUpdate(json(R"({"update_id":8,"message":{"message_id":1,"from":{"id":5},
         "chat":{"id":5,"type":"private"},"text":"/"}})")).kind == Update::Kind::Text);

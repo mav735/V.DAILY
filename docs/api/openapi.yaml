@@ -103,6 +103,8 @@ paths:
               schema: { $ref: "#/components/schemas/Draft" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "502": { $ref: "#/components/responses/UpstreamFailed" }
 
   /v1/internal/drafts/voice:
@@ -130,6 +132,8 @@ paths:
               schema: { $ref: "#/components/schemas/Draft" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "502": { $ref: "#/components/responses/UpstreamFailed" }
 
   /v1/internal/drafts/{id}:
@@ -454,7 +458,7 @@ components:
       description: "Invalid input: BAD_REQUEST, INVALID_TIMEZONE (not an IANA zone known to the tz database)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unauthorized:
-      description: Missing or invalid credentials
+      description: "Missing or invalid credentials: UNAUTHORIZED, INIT_DATA_EXPIRED. /v1/app/* may also answer 429 RATE_LIMITED."
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     NotFound:
       description: "Not found or owned by another user: DRAFT_NOT_FOUND, ITEM_NOT_FOUND, USER_NOT_FOUND"
@@ -464,6 +468,9 @@ components:
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unprocessable:
       description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE, INVALID_FIELDS (item edit)"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooManyRequests:
+      description: "RATE_LIMITED: more than DRAFTS_PER_MINUTE new messages or MINIAPP_REQUESTS_PER_MINUTE Mini App requests per user per minute"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     UpstreamFailed:
       description: "SPEECH_NOT_RECOGNIZED or PROCESSING_FAILED (FR-26); nothing is saved"

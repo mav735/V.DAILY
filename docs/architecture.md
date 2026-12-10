@@ -140,6 +140,20 @@ backend/src/
 | NFR-10 TLS | TLS завершается на обратном прокси (TLS ≥ 1.2); backend отдаёт HSTS, когда запрос пришёл по HTTPS. |
 | FR-24 аналитика | Таблица событий без текста сообщений; ссылки на draft и draft_item позволяют посчитать M-01…M-04. |
 
+## Ограничения и защита данных
+
+| Мера | Где |
+| --- | --- |
+| Лимит 1000 символов для текста и расшифровки (FR-27): считаются символы Unicode с пробелами, ничего не обрезается; превышение — 422 `MESSAGE_TOO_LONG` / `TRANSCRIPT_TOO_LONG` до создания черновика | `domain/MessageLimit`, `InternalDraftsController` |
+| Не больше `DRAFTS_PER_MINUTE` (20) новых сообщений и `MINIAPP_REQUESTS_PER_MINUTE` (120) запросов Mini App в минуту на пользователя Telegram, иначе 429 `RATE_LIMITED` | `utils/RateLimiter`, в памяти процесса |
+| Ошибки всегда `{"code","message"}` (кроме 413 на слишком большое тело: его Drogon отдаёт сам и закрывает соединение); детали исключений — только в логе, тексты сообщений пользователей в лог не пишутся | `main.cc`, `utils/ErrorResponse.h` |
+| `INTERNAL_API_SECRET` короче 24 символов — backend не стартует; пустой — internal API выключен (503) | `config/AppConfig` |
+| `Cache-Control: no-store` на всех ответах, нет заголовка `Server`, `nosniff`, HSTS за HTTPS-прокси | `main.cc` |
+| initData длиннее 8 КБ отклоняется без проверки подписи | `MiniAppAuthFilter` |
+| Неподтверждённые черновики удаляются через час после `expires_at` (каждые `DRAFT_PURGE_INTERVAL_SECONDS`, 600): текст, который пользователь не сохранил, не хранится | `DraftService::purgeExpired` |
+| Ответ «сохранено» уходит только после COMMIT (NFR-05) | `repositories/Commit.h` |
+| Бот отвечает только в личных чатах и не отвечает другим ботам; токен бота и тексты пользователей не логируются | `tgbot/` |
+
 ## Развёртывание
 
 Docker Compose на одном хосте: `backend`, `tgbot`, `postgres`, одноразовый `migrate` (golang-migrate, файлы `migrations/backend/NNNNNN_name.{up,down}.sql`) и обратный прокси с TLS, который отдаёт статику Mini App и проксирует `/v1/app/*`. Секреты (`INTERNAL_API_SECRET`, `TELEGRAM_BOT_TOKEN`, ключи STT/LLM, пароль БД) — только из окружения.

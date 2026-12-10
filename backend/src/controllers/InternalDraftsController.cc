@@ -5,10 +5,16 @@
 #include <cstdint>
 #include <optional>
 
+#include <drogon/MultiPart.h>
+
+#include "domain/MessageLimit.h"
+#include "repositories/UsersRepository.h"
 #include "services/DraftService.h"
+#include "services/UserService.h"
 #include "utils/DraftJson.h"
 #include "utils/ErrorResponse.h"
 #include "utils/Json.h"
+#include "utils/Limits.h"
 
 namespace vdaily::controllers {
 
@@ -56,15 +62,75 @@ std::optional<std::int64_t> bodyTgId(const drogon::HttpRequestPtr& req, std::opt
     return utils::positiveInt64(*body, "tg_id");
 }
 
+// Checks shared by text and voice before any expensive work: the per-user
+// rate limit, then that the bot registered the user. Null when all is well.
+drogon::Task<drogon::HttpResponsePtr> admitDraft(std::int64_t tg_id) {
+    if (!utils::draftsLimiter().allow(tg_id)) {
+        co_return utils::makeError(drogon::k429TooManyRequests, "RATE_LIMITED", "Too many messages, wait a minute.");
+    }
+    services::UserService users{repositories::UsersRepository{drogon::app().getDbClient("default")}};
+    const auto user = co_await users.find(tg_id);
+    if (!user) co_return utils::makeError(drogon::k404NotFound, "USER_NOT_FOUND", "User has not started the bot.");
+    co_return nullptr;
+}
+
+drogon::HttpResponsePtr messageLimitError(domain::MessageCheck check, bool transcript) {
+    using C = domain::MessageCheck;
+    switch (check) {
+        case C::Empty:
+            return utils::makeError(drogon::k422UnprocessableEntity, "EMPTY_MESSAGE", "The message is empty.");
+        case C::TooLong:
+            return transcript ? utils::makeError(drogon::k422UnprocessableEntity, "TRANSCRIPT_TOO_LONG",
+                                                 "The transcript is longer than 1000 characters.")
+                              : utils::makeError(drogon::k422UnprocessableEntity, "MESSAGE_TOO_LONG",
+                                                 "The message is longer than 1000 characters.");
+        case C::InvalidUtf8:
+            return utils::makeError(drogon::k400BadRequest, "BAD_REQUEST", "text must be UTF-8.");
+        case C::Ok: break;
+    }
+    return nullptr;
+}
+
 }  // namespace
 
-drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromText(drogon::HttpRequestPtr) const {
+// FR-02, FR-27: the limit is checked before a draft exists, so an
+// over-limit message leaves nothing behind.
+drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromText(drogon::HttpRequestPtr req) const {
+    std::optional<Json::Value> body;
+    const auto tg_id = bodyTgId(req, body);
+    if (!tg_id) co_return badRequest("JSON body with tg_id required.");
+    if (!(*body)["text"].isString()) co_return badRequest("text must be a string.");
+    const std::string text = (*body)["text"].asString();
+
+    auto rejected = co_await admitDraft(*tg_id);
+    if (rejected) co_return rejected;
+    if (auto error = messageLimitError(domain::checkMessage(text), /*transcript=*/false)) co_return error;
+
+    // Extraction and classification arrive with I05/I06.
     co_return utils::notImplemented();
 }
 
-drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromVoice(drogon::HttpRequestPtr) const {
+// FR-03: multipart tg_id, duration_sec, file (OGG/Opus from Telegram).
+drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromVoice(drogon::HttpRequestPtr req) const {
+    drogon::MultiPartParser form;
+    if (form.parse(req) != 0) co_return badRequest("multipart/form-data body required.");
+    const auto tg_id = utils::positiveInt64(form.getParameter<std::string>("tg_id"));
+    if (!tg_id) co_return badRequest("tg_id required.");
+    const std::string duration = form.getParameter<std::string>("duration_sec");
+    if (!duration.empty() && !utils::positiveInt64(duration) && duration != "0") {
+        co_return badRequest("duration_sec must be a non-negative integer.");
+    }
+    const auto& files = form.getFiles();
+    if (files.size() != 1 || files[0].fileLength() == 0) co_return badRequest("Exactly one non-empty file required.");
+
+    auto rejected = co_await admitDraft(*tg_id);
+    if (rejected) co_return rejected;
+
+    // Speech recognition arrives with I04; its transcript then goes through
+    // checkMessage() (TRANSCRIPT_TOO_LONG) before extraction.
     co_return utils::notImplemented();
 }
+
 
 drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::get(drogon::HttpRequestPtr req, std::string id) const {
     const auto tg_id = utils::positiveInt64(req->getParameter("tg_id"));

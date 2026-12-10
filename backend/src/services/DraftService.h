@@ -60,6 +60,10 @@ class DraftService {
     // Drops the draft; nothing is saved. Cancelling twice is not an error.
     drogon::Task<DraftResult> cancel(std::string draft_id, std::int64_t tg_id);
 
+    // Background job: deletes undecided drafts whose 24 hours are over, so
+    // unconfirmed message text is not kept (docs/data-model.md).
+    drogon::Task<std::size_t> purgeExpired();
+
    private:
     // The work of patchItem / confirm inside `trans`. They never commit or
     // roll back: the public methods do, after these return and drop `trans`.

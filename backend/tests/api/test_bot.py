@@ -68,6 +68,16 @@ class BotTest(unittest.TestCase):
         self.assertEqual(len(final), 1)
         self.assertEqual(final[0]["message_id"], progress_id(calls))
         self.assertNotEqual(final[0]["text"], "Обрабатываю…")
+        # Unknown to the backend: the bot registered the user and retried.
+        self.assertEqual(vdaily.psql(f"SELECT count(*) FROM users WHERE tg_id = {tg_id}"), "1")
+
+    def test_too_long_text_explains_the_limit(self):
+        # FR-27: 1001 characters are refused with the limit named.
+        self.tg.push(vdaily.message(710007, "я" * 1001))
+        final = by_method(self.tg.wait_calls(2), "editMessageText")
+        self.assertIn("1000", final[0]["text"])
+        self.assertEqual(vdaily.psql("SELECT count(*) FROM drafts d JOIN users u ON u.id = d.user_id "
+                                     "WHERE u.tg_id = 710007"), "0")
 
     def test_voice_is_downloaded_and_answered(self):
         tg_id = 710004

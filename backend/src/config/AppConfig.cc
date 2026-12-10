@@ -17,7 +17,16 @@ std::string envOr(const char* name, std::string fallback = {}) {
 
 int envInt(const char* name, int fallback) {
     const std::string v = envOr(name);
-    return v.empty() ? fallback : std::stoi(v);
+    if (v.empty()) return fallback;
+    std::size_t used = 0;
+    int n = 0;
+    try {
+        n = std::stoi(v, &used);
+    } catch (const std::exception&) {
+        throw std::invalid_argument(std::string(name) + " must be an integer");
+    }
+    if (used != v.size()) throw std::invalid_argument(std::string(name) + " must be an integer");
+    return n;
 }
 
 std::vector<std::string> splitCsv(const std::string& csv) {
@@ -47,12 +56,21 @@ void AppConfig::load() {
     cfg.db_connections = envInt("DB_CONNECTIONS", cfg.db_connections);
     if (cfg.db_connections <= 0) throw std::invalid_argument("DB_CONNECTIONS must be positive");
     cfg.internal_api_secret = envOr("INTERNAL_API_SECRET");
+    // A guessable secret opens every user's data to anyone who reaches the port.
+    if (!cfg.internal_api_secret.empty() && cfg.internal_api_secret.size() < kMinSecretLength) {
+        throw std::invalid_argument("INTERNAL_API_SECRET must be at least 24 characters (openssl rand -hex 32)");
+    }
     cfg.telegram_bot_token = envOr("TELEGRAM_BOT_TOKEN");
     if (const auto age = envOr("MINIAPP_AUTH_MAX_AGE_SECONDS"); !age.empty()) {
         const long seconds = std::stol(age);
         if (seconds <= 0) throw std::invalid_argument("MINIAPP_AUTH_MAX_AGE_SECONDS must be positive");
         cfg.miniapp_auth_max_age = std::chrono::seconds(seconds);
     }
+    cfg.drafts_per_minute = envInt("DRAFTS_PER_MINUTE", cfg.drafts_per_minute);
+    cfg.miniapp_requests_per_minute = envInt("MINIAPP_REQUESTS_PER_MINUTE", cfg.miniapp_requests_per_minute);
+    const int purge = envInt("DRAFT_PURGE_INTERVAL_SECONDS", static_cast<int>(cfg.draft_purge_interval.count()));
+    if (purge <= 0) throw std::invalid_argument("DRAFT_PURGE_INTERVAL_SECONDS must be positive");
+    cfg.draft_purge_interval = std::chrono::seconds(purge);
     cfg.cors_allowed_origins = splitCsv(envOr("CORS_ALLOWED_ORIGINS"));
     g_config = std::move(cfg);
 }

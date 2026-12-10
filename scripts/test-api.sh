@@ -34,6 +34,7 @@ INTERNAL_API_SECRET=test-internal-secret-0123456789abcdef
 TELEGRAM_BOT_TOKEN=123456:TEST-token-for-initdata-hmac
 CORS_ALLOWED_ORIGINS=https://miniapp.test
 BACKEND_PORT=0
+DRAFT_PURGE_INTERVAL_SECONDS=1
 EOF
 
 build_flag=--build

@@ -105,4 +105,12 @@ drogon::Task<bool> DraftsRepository::expenseCategoryExists(std::string code) {
     co_return rows[0]["known"].as<bool>();
 }
 
+drogon::Task<std::size_t> DraftsRepository::purgeExpired() {
+    const std::string sql =
+        "DELETE FROM drafts WHERE expires_at < now() - interval '1 hour' "
+        "AND status IN ('received', 'proposed', 'clarifying')";
+    const auto result = co_await db_->execSqlCoro(sql);
+    co_return result.affectedRows();
+}
+
 }  // namespace vdaily::repositories
