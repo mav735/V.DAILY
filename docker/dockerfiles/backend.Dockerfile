@@ -23,6 +23,8 @@ FROM drogon-base AS build
 WORKDIR /src
 COPY backend/CMakeLists.txt ./
 COPY backend/src ./src
+COPY backend/resources ./resources
+COPY backend/cmake ./cmake
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build -j"$(nproc)"
 

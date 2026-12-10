@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "domain/Draft.h"
+#include "domain/Extraction.h"
 
 namespace vdaily::repositories {
 
@@ -23,10 +24,20 @@ class DraftsRepository {
     // lock on the draft until the surrounding transaction ends.
     drogon::Task<std::optional<domain::Draft>> find(std::string draft_id, std::int64_t tg_id, bool lock = false);
 
-    // A new draft in status 'received' for the owner `user_id` (users.id);
-    // returns its id. The input already passed the 1000-character limit.
-    drogon::Task<std::string> createReceived(std::string user_id, std::string source, std::string input_text,
-                                             std::optional<int> voice_duration_sec);
+    // A new draft of the owner `user_id` (users.id) with its proposed items,
+    // in status 'clarifying' when `question` is set and 'proposed' otherwise;
+    // returns its id. Several statements: pass a transaction as `db`. The
+    // input already passed the 1000-character limit.
+    drogon::Task<std::string> createProposed(std::string user_id, std::string source, std::string input_text,
+                                             std::optional<int> voice_duration_sec,
+                                             std::vector<domain::ProposedItem> items,
+                                             std::optional<domain::ClarifyingQuestion> question);
+
+    // A draft in status 'failed' that records the failure, not the text: an
+    // undecided message is not kept (docs/data-model.md), and the user is
+    // asked to send it again (FR-26).
+    drogon::Task<void> createFailed(std::string user_id, std::string source, std::optional<int> voice_duration_sec,
+                                    std::string failure_code);
 
     // Overwrites the current category, fields and missing list of one item.
     // `user_id` is the draft owner (domain::Draft::user_id).
@@ -40,6 +51,9 @@ class DraftsRepository {
     drogon::Task<bool> markCancelled(std::string user_id, std::string draft_id);
 
     drogon::Task<bool> expenseCategoryExists(std::string code);
+
+    // The expense categories in display order (D-05: a seed list).
+    drogon::Task<std::vector<domain::ExpenseCategory>> expenseCategories();
 
     // Deletes undecided drafts an hour past expires_at, with their items, for
     // all users: the only query here that is not per owner. In that hour a

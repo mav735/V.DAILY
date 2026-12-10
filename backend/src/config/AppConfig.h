@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,6 +43,18 @@ struct AppConfig {
     // NFR-02 gives a voice message 20 s for recognition and extraction.
     std::string stt_url{"http://stt:8000"};
     std::chrono::seconds stt_timeout{15};
+
+    // Entry extraction (I05): an OpenAI-compatible chat completions API.
+    // The demo runs a local Qwen on sancock (basalt behind a relay on the
+    // docker bridge); a hosted provider is the same three variables.
+    std::string llm_url{"http://172.17.0.1:18082/v1"};
+    std::string llm_model{"qwen4"};
+    std::string llm_api_key;
+    // Measured 0.2-0.7 s without thinking; the cap leaves room for a busy
+    // server while voice stays inside NFR-02 most of the time.
+    std::chrono::seconds llm_timeout{10};
+    // LLM_THINKING=on|off sends enable_thinking; unset leaves it out.
+    std::optional<bool> llm_thinking;
 
     // Origins allowed to call /v1/app/* from the browser (Mini App host).
     // Empty means the reverse proxy owns CORS.

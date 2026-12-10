@@ -1,6 +1,7 @@
 # Additions for scripts/test-api.sh: a fake Telegram Bot API the tgbot polls
-# instead of api.telegram.org, and a fake speech recognizer in place of the
-# real model (scripts/test-stt.sh checks that one). Never used outside tests.
+# instead of api.telegram.org, a fake speech recognizer in place of the real
+# model (scripts/test-stt.sh checks that one) and a fake language model
+# (scripts/test-llm.sh checks the real one). Never used outside tests.
 
 services:
   fake-telegram:
@@ -29,9 +30,30 @@ services:
       start_period: 0s
       retries: 20
 
+  llm:
+    image: python:3.13-slim
+    command: ["python", "-I", "/fake/fake_llm.py"]
+    volumes:
+      - ./backend/tests/api/fake_llm.py:/fake/fake_llm.py:ro
+    ports:
+      - "127.0.0.1:0:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
   backend:
+    depends_on:
+      llm:
+        condition: service_healthy
     environment:
       STT_TIMEOUT_SECONDS: 2
+      LLM_URL: http://llm:8000/v1
+      LLM_MODEL: fake-model
+      LLM_API_KEY: test-llm-key
+      LLM_TIMEOUT_SECONDS: 2
+      LLM_THINKING: "off"
 
   tgbot:
     depends_on:

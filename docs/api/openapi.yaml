@@ -83,7 +83,12 @@ paths:
     post:
       tags: [internal-drafts]
       summary: Turn a text message into proposed entries (FR-02, FR-04..FR-06, FR-10, FR-27)
-      description: Nothing is saved as an entry until confirm. A text over 1000 characters is rejected with MESSAGE_TOO_LONG and no draft.
+      description: >-
+        Nothing is saved as an entry until confirm. A text over 1000 characters is rejected with MESSAGE_TOO_LONG and
+        no draft. The language model splits the message into entries of the five categories; the draft comes back
+        "proposed", or "clarifying" with one question when an entry misses a required field or something is
+        ambiguous. 422 NOTHING_TO_SAVE: no entry in the message, no draft. 502 EXTRACTION_FAILED: the model is
+        unavailable, timed out or answered something unusable; a "failed" draft without the text is recorded (FR-26).
       security: [{ internalToken: [] }]
       requestBody:
         required: true
@@ -114,9 +119,10 @@ paths:
       description: >-
         Speech recognition first (the stt service), then the same pipeline as text; the 1000-character limit is
         checked on the transcript before extraction. Nothing is stored when recognition fails or the limit is
-        exceeded. Until extraction (I05) the draft is returned with status "received", its transcript and no items.
-        422 codes: SPEECH_NOT_RECOGNIZED (no speech or undecodable audio), VOICE_TOO_LONG (over the recognizer's
-        duration limit), TRANSCRIPT_TOO_LONG (FR-27). 502 STT_FAILED: recognition unavailable or timed out (FR-26).
+        exceeded. The draft carries the transcript. 422 codes: SPEECH_NOT_RECOGNIZED (no speech or undecodable
+        audio), VOICE_TOO_LONG (over the recognizer's duration limit), TRANSCRIPT_TOO_LONG (FR-27), NOTHING_TO_SAVE.
+        502 codes: STT_FAILED (recognition unavailable or timed out, FR-26), EXTRACTION_FAILED. NOTHING_TO_SAVE and
+        EXTRACTION_FAILED answers also carry "transcript", so the user sees what was heard.
       security: [{ internalToken: [] }]
       requestBody:
         required: true
@@ -472,13 +478,13 @@ components:
       description: "Draft is not in a state that allows this action: DRAFT_NOT_EDITABLE, DRAFT_EXPIRED, DRAFT_INCOMPLETE (required fields missing), TIMEZONE_REQUIRED (calendar entry, user has no timezone)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unprocessable:
-      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE, INVALID_FIELDS (item edit)"
+      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE, NOTHING_TO_SAVE (no entry in the message), INVALID_FIELDS (item edit)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     TooManyRequests:
       description: "RATE_LIMITED: more than DRAFTS_PER_MINUTE new messages or MINIAPP_REQUESTS_PER_MINUTE Mini App requests per user per minute"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     UpstreamFailed:
-      description: "SPEECH_NOT_RECOGNIZED or PROCESSING_FAILED (FR-26); nothing is saved"
+      description: "STT_FAILED or EXTRACTION_FAILED (FR-26); no entry and no message text is saved"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   schemas:
@@ -488,6 +494,7 @@ components:
       properties:
         code: { type: string, examples: [MESSAGE_TOO_LONG] }
         message: { type: string }
+        transcript: { type: string, description: "Voice drafts only: what was heard, on NOTHING_TO_SAVE and EXTRACTION_FAILED." }
 
     Category:
       type: string
@@ -534,8 +541,13 @@ components:
           description: Set while status is clarifying (FR-10).
           properties:
             item_id: { type: [string, "null"], format: uuid }
-            field: { type: string, examples: [amount, timezone] }
-            text: { type: string }
+            field:
+              type: string
+              examples: [amount_minor, date, details]
+              description: The first missing field of the item, or "details" when the model asks about something else.
+            text:
+              type: [string, "null"]
+              description: The model's wording of the question; null lets the bot word it by field.
         items:
           type: array
           items: { $ref: "#/components/schemas/DraftItem" }

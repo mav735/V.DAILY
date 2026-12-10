@@ -93,12 +93,39 @@ def psql(sql):
 
 FAKE_TELEGRAM_URL = os.environ.get("VDAILY_FAKE_TELEGRAM_URL", "http://127.0.0.1:8081")
 FAKE_STT_URL = os.environ.get("VDAILY_FAKE_STT_URL", "http://127.0.0.1:8000")
+FAKE_LLM_URL = os.environ.get("VDAILY_FAKE_LLM_URL", "http://127.0.0.1:8000")
 
 
 def stt_count():
     """How many transcriptions fake_stt.py was asked for so far."""
     with urllib.request.urlopen(FAKE_STT_URL + "/control/count", timeout=10) as resp:
         return json.loads(resp.read())["count"]
+
+
+def llm_count():
+    """How many completions fake_llm.py was asked for so far."""
+    with urllib.request.urlopen(FAKE_LLM_URL + "/control/count", timeout=10) as resp:
+        return json.loads(resp.read())["count"]
+
+
+def llm_last():
+    """The last request fake_llm.py received: {"body": ..., "authorization": ...}."""
+    with urllib.request.urlopen(FAKE_LLM_URL + "/control/last", timeout=10) as resp:
+        return json.loads(resp.read())
+
+
+def text_draft(tg_id, text):
+    """POST /v1/internal/drafts as the tgbot."""
+    return internal("POST", "/v1/internal/drafts", {"tg_id": tg_id, "text": text})
+
+
+def llm_answer(*items):
+    """A fake_llm.py message whose answer is these items: (category, fields[, question])."""
+    out = []
+    for item in items:
+        category, fields = item[0], item[1]
+        out.append({"category": category, "fields": fields, "question": item[2] if len(item) > 2 else None})
+    return "LLM:JSON " + json.dumps({"items": out}, ensure_ascii=False)
 
 
 def voice(tg_id, data=b"OggS-fake", with_file=True, duration="3"):

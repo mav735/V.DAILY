@@ -34,6 +34,14 @@ class UsersRepository {
     // Whether PostgreSQL's tz database knows the zone name.
     drogon::Task<bool> timezoneExists(std::string timezone);
 
+    // The current local date (YYYY-MM-DD) and time (HH:MM) in a known zone,
+    // from PostgreSQL's clock and tz database.
+    struct LocalClock {
+        std::string date;
+        std::string time;
+    };
+    drogon::Task<LocalClock> localClock(std::string timezone);
+
    private:
     std::shared_ptr<drogon::orm::DbClient> db_;
 };

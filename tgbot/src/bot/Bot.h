@@ -56,4 +56,7 @@ std::string describeDraftReply(const backend::Reply& reply);
 // "500 ₽", "499,90 ₽" from kopecks.
 std::string formatRubles(std::int64_t amount_minor);
 
+// "2026-12-16" -> "16.12.2026"; anything else unchanged.
+std::string formatDate(const std::string& iso);
+
 }  // namespace vdaily::tgbot::bot

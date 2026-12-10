@@ -7,12 +7,13 @@
 
 #include <drogon/MultiPart.h>
 
+#include "clients/EntryExtractor.h"
 #include "clients/SpeechToText.h"
 #include "domain/MessageLimit.h"
 #include "repositories/UsersRepository.h"
 #include "services/DraftService.h"
 #include "services/UserService.h"
-#include "services/VoiceIntakeService.h"
+#include "services/IntakeService.h"
 #include "utils/DraftJson.h"
 #include "utils/ErrorResponse.h"
 #include "utils/Json.h"
@@ -85,9 +86,10 @@ drogon::Task<Admission> admitDraft(std::int64_t tg_id) {
     co_return Admission{nullptr, user->id};
 }
 
-drogon::HttpResponsePtr voiceError(services::VoiceIntakeService::Error error) {
-    using E = services::VoiceIntakeService::Error;
-    switch (error) {
+drogon::HttpResponsePtr intakeError(const services::IntakeService::Result& result) {
+    using E = services::IntakeService::Error;
+    drogon::HttpResponsePtr resp;
+    switch (result.error) {
         case E::NotRecognized:
             return utils::makeError(drogon::k422UnprocessableEntity, "SPEECH_NOT_RECOGNIZED", "No speech recognized.");
         case E::VoiceTooLong:
@@ -97,9 +99,36 @@ drogon::HttpResponsePtr voiceError(services::VoiceIntakeService::Error error) {
                                     "The transcript is longer than 1000 characters.");
         case E::SttFailed:
             return utils::makeError(drogon::k502BadGateway, "STT_FAILED", "Speech recognition is unavailable.");
-        case E::None: break;
+        case E::NothingFound:
+            resp = utils::makeError(drogon::k422UnprocessableEntity, "NOTHING_TO_SAVE",
+                                    "No entry found in the message.");
+            break;
+        case E::ExtractionFailed:
+            resp = utils::makeError(drogon::k502BadGateway, "EXTRACTION_FAILED", "Entry extraction is unavailable.");
+            break;
+        case E::None: return nullptr;
     }
-    return nullptr;
+    // A voice message that was heard: show the user what, so a misheard word
+    // explains the answer.
+    if (!result.transcript.empty()) {
+        Json::Value body = *resp->getJsonObject();
+        body["transcript"] = result.transcript;
+        auto with_transcript = drogon::HttpResponse::newHttpJsonResponse(std::move(body));
+        with_transcript->setStatusCode(resp->getStatusCode());
+        return with_transcript;
+    }
+    return resp;
+}
+
+drogon::HttpResponsePtr createdDraft(const domain::Draft& draft) {
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(utils::toJson(draft));
+    resp->setStatusCode(drogon::k201Created);
+    return resp;
+}
+
+services::IntakeService intakeService() {
+    return services::IntakeService{drogon::app().getDbClient("default"), clients::speechToText(),
+                                   clients::entryExtractor()};
 }
 
 drogon::HttpResponsePtr messageLimitError(domain::MessageCheck check) {
@@ -120,7 +149,7 @@ drogon::HttpResponsePtr messageLimitError(domain::MessageCheck check) {
 }  // namespace
 
 // FR-02, FR-27: the limit is checked before a draft exists, so an
-// over-limit message leaves nothing behind.
+// over-limit message leaves nothing behind and costs no extraction.
 drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromText(drogon::HttpRequestPtr req) const {
     std::optional<Json::Value> body;
     const auto tg_id = bodyTgId(req, body);
@@ -128,12 +157,14 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromText(d
     if (!(*body)["text"].isString()) co_return badRequest("text must be a string.");
     const std::string text = (*body)["text"].asString();
 
-    const auto admission = co_await admitDraft(*tg_id);
+    auto admission = co_await admitDraft(*tg_id);
     if (admission.rejected) co_return admission.rejected;
     if (auto error = messageLimitError(domain::checkMessage(text))) co_return error;
 
-    // Extraction and classification arrive with I05/I06.
-    co_return utils::notImplemented();
+    auto intake = intakeService();
+    const auto result = co_await intake.fromText(std::move(admission.user_id), *tg_id, text);
+    if (result.error != services::IntakeService::Error::None) co_return intakeError(result);
+    co_return createdDraft(*result.draft);
 }
 
 // FR-03: multipart tg_id, duration_sec, file (OGG/Opus from Telegram).
@@ -153,14 +184,10 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromVoice(
     if (admission.rejected) co_return admission.rejected;
 
     std::string audio(files[0].fileContent());
-    services::VoiceIntakeService intake{drogon::app().getDbClient("default"), clients::speechToText()};
-    auto result = co_await intake.createFromVoice(std::move(admission.user_id), *tg_id, std::move(audio));
-    if (result.error != services::VoiceIntakeService::Error::None) co_return voiceError(result.error);
-    // Extraction (I05) will turn the transcript into proposed entries; until
-    // then the draft is 'received' and the bot shows what it heard.
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(utils::toJson(*result.draft));
-    resp->setStatusCode(drogon::k201Created);
-    co_return resp;
+    auto intake = intakeService();
+    const auto result = co_await intake.fromVoice(std::move(admission.user_id), *tg_id, std::move(audio));
+    if (result.error != services::IntakeService::Error::None) co_return intakeError(result);
+    co_return createdDraft(*result.draft);
 }
 
 

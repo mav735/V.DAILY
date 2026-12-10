@@ -48,11 +48,12 @@ set +a
 VDAILY_API_URL="http://$(compose port backend 8080)"
 VDAILY_FAKE_TELEGRAM_URL="http://$(compose port fake-telegram 8081)"
 VDAILY_FAKE_STT_URL="http://$(compose port stt 8000)"
+VDAILY_FAKE_LLM_URL="http://$(compose port llm 8000)"
 VDAILY_COMPOSE_PROJECT="$project"
 VDAILY_COMPOSE_ENV_FILE="$env_file"
 VDAILY_ROOT="$root"
 VDAILY_COMPOSE_FILES="$root/compose.yml:$root/compose.test.yml"
-export VDAILY_API_URL VDAILY_FAKE_TELEGRAM_URL VDAILY_FAKE_STT_URL VDAILY_COMPOSE_PROJECT VDAILY_COMPOSE_ENV_FILE VDAILY_ROOT VDAILY_COMPOSE_FILES
+export VDAILY_API_URL VDAILY_FAKE_TELEGRAM_URL VDAILY_FAKE_STT_URL VDAILY_FAKE_LLM_URL VDAILY_COMPOSE_PROJECT VDAILY_COMPOSE_ENV_FILE VDAILY_ROOT VDAILY_COMPOSE_FILES
 
 cd "$root/backend/tests/api"
 python3 -m unittest discover -s . -p 'test_*.py' "$@"

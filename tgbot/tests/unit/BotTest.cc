@@ -242,15 +242,10 @@ DROGON_TEST(draft_reply_texts) {
     CHECK(describeDraftReply(error(422, "TRANSCRIPT_TOO_LONG")).find("1000") != std::string::npos);
     CHECK(describeDraftReply(error(502, "STT_FAILED")) == msg("processing_failed"));
 
-    Json::Value heard;
-    heard["status"] = "received";
-    heard["source"] = "voice";
-    heard["transcript"] = "Потратил 500 рублей на такси.";
-    heard["items"] = Json::Value(Json::arrayValue);
-    CHECK(describeDraftReply(Reply{201, "", heard}).find("«Потратил 500 рублей на такси.»") != std::string::npos);
-
     Json::Value draft;
     draft["status"] = "proposed";
+    draft["source"] = "text";
+    draft["transcript"] = Json::Value(Json::nullValue);
     Json::Value item;
     item["category"] = "finance";
     item["fields"]["amount_minor"] = 50000;
@@ -259,15 +254,56 @@ DROGON_TEST(draft_reply_texts) {
     item = Json::Value();
     item["category"] = "task";
     item["fields"]["text"] = "Оплатить интернет";
+    item["fields"]["due_date"] = "2026-12-11";
     draft["items"].append(item);
-    const std::string out = describeDraftReply(Reply{201, "", draft});
+    item = Json::Value();
+    item["category"] = "calendar";
+    item["fields"]["title"] = "Встреча с Андреем";
+    item["fields"]["date"] = "2026-12-11";
+    item["fields"]["time"] = "15:00";
+    draft["items"].append(item);
+    item = Json::Value();
+    item["category"] = "food";
+    item["fields"]["description"] = "Борщ, хлеб";
+    item["fields"]["kcal"] = 380.0;
+    draft["items"].append(item);
+    std::string out = describeDraftReply(Reply{201, "", draft});
+    CHECK(out.rfind(msg("draft_proposed").substr(0, 10), 0) == 0);
     CHECK(out.find("• Финансы: 500 ₽ такси") != std::string::npos);
-    CHECK(out.find("• Задачи: Оплатить интернет") != std::string::npos);
+    CHECK(out.find("• Задачи: Оплатить интернет, до 11.12.2026") != std::string::npos);
+    CHECK(out.find("• Календарь: Встреча с Андреем, 11.12.2026 15:00") != std::string::npos);
+    CHECK(out.find("• Питание: Борщ, хлеб, ≈380 ккал") != std::string::npos);
+    CHECK(out.find(msg("review_pending")) != std::string::npos);
 
-    draft = Json::Value();
+    // Voice: what was heard comes first.
+    draft["source"] = "voice";
+    draft["transcript"] = "Потратил 500 рублей на такси.";
+    out = describeDraftReply(Reply{201, "", draft});
+    CHECK(out.rfind("Распознал: «Потратил 500 рублей на такси.»\n\n", 0) == 0);
+
+    // FR-10: the list, then the question; the model's wording wins.
     draft["status"] = "clarifying";
-    draft["question"]["text"] = "Сколько потратили?";
-    CHECK(describeDraftReply(Reply{201, "", draft}) == "Сколько потратили?");
+    draft["question"]["field"] = "amount_minor";
+    draft["question"]["text"] = "На какую сумму был подарок?";
+    out = describeDraftReply(Reply{201, "", draft});
+    CHECK(out.find("• Финансы: 500 ₽ такси") != std::string::npos);
+    CHECK(out.find("\n\nНа какую сумму был подарок?\n\n") != std::string::npos);
+    draft["question"]["text"] = Json::Value(Json::nullValue);
+    CHECK(describeDraftReply(Reply{201, "", draft}).find(msg("ask_amount_minor")) != std::string::npos);
+    draft["question"]["field"] = "something_new";
+    CHECK(describeDraftReply(Reply{201, "", draft}).find(msg("ask_details")) != std::string::npos);
+
+    // Nothing to record: say so, with the transcript for voice.
+    CHECK(describeDraftReply(error(422, "NOTHING_TO_SAVE")) == msg("nothing_found"));
+    Reply nothing = error(422, "NOTHING_TO_SAVE");
+    nothing.body["transcript"] = "Ну это самое";
+    CHECK(describeDraftReply(nothing) == "Распознал: «Ну это самое»\n\n" + msg("nothing_found"));
+    CHECK(describeDraftReply(error(502, "EXTRACTION_FAILED")) == msg("processing_failed"));
+}
+
+DROGON_TEST(dates_format) {
+    CHECK(bot::formatDate("2026-12-16") == "16.12.2026");
+    CHECK(bot::formatDate("завтра") == "завтра");
 }
 
 DROGON_TEST(rubles_format) {
@@ -280,7 +316,9 @@ DROGON_TEST(every_message_key_used_by_the_bot_exists) {
     for (const char* key : {"welcome", "welcome_no_app", "help", "open_app_button", "ask_timezone", "timezone_saved",
                             "timezone_saved_toast", "processing", "message_too_long", "transcript_too_long",
                             "empty_message", "speech_not_recognized", "processing_failed", "not_ready",
-                            "voice_too_big", "rate_limited", "unsupported", "internal_error", "draft_proposed", "voice_transcribed",
+                            "voice_too_big", "rate_limited", "unsupported", "internal_error", "draft_proposed", "voice_heard",
+                            "nothing_found", "review_pending", "ask_amount_minor", "ask_category", "ask_date",
+                            "ask_title", "ask_description", "ask_text", "ask_details",
                             "category_calendar", "category_finance", "category_food", "category_task",
                             "category_journal"}) {
         CHECK(!msg(key).empty());

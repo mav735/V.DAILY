@@ -70,15 +70,53 @@ drogon::Task<std::optional<domain::Draft>> DraftsRepository::find(std::string dr
     co_return d;
 }
 
-drogon::Task<std::string> DraftsRepository::createReceived(std::string user_id, std::string source,
+drogon::Task<std::string> DraftsRepository::createProposed(std::string user_id, std::string source,
                                                          std::string input_text,
-                                                         std::optional<int> voice_duration_sec) {
-    const std::string sql =
+                                                         std::optional<int> voice_duration_sec,
+                                                         std::vector<domain::ProposedItem> items,
+                                                         std::optional<domain::ClarifyingQuestion> question) {
+    const std::string status = question ? "clarifying" : "proposed";
+    const std::string draft_sql =
         "INSERT INTO drafts (user_id, source, status, input_text, voice_duration_sec) "
-        "VALUES ($1::uuid, $2, 'received', $3, NULLIF($4, '')::integer) RETURNING id::text AS id";
+        "VALUES ($1::uuid, $2, $3, $4, NULLIF($5, '')::integer) RETURNING id::text AS id";
     const std::string duration = voice_duration_sec ? std::to_string(*voice_duration_sec) : std::string();
-    const auto rows = co_await db_->execSqlCoro(sql, user_id, source, input_text, duration);
-    co_return rows[0]["id"].as<std::string>();
+    const auto rows = co_await db_->execSqlCoro(draft_sql, user_id, source, status, input_text, duration);
+    const std::string draft_id = rows[0]["id"].as<std::string>();
+
+    // The proposal is stored twice: proposed_* stays as it was (M-03), the
+    // other pair takes the user's edits.
+    const std::string item_sql =
+        "INSERT INTO draft_items (draft_id, position, proposed_category, proposed_fields, category, fields, missing) "
+        "VALUES ($1::uuid, $2::smallint, $3, $4::jsonb, $3, $4::jsonb, $5::text[]) RETURNING id::text AS id";
+    std::vector<std::string> item_ids;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const std::string position = std::to_string(i);
+        const std::string code(domain::toCode(items[i].category));
+        const std::string fields = toJsonText(items[i].fields);
+        const std::string missing = toPgArray(items[i].missing);
+        const auto item_rows = co_await db_->execSqlCoro(item_sql, draft_id, position, code, fields, missing);
+        item_ids.push_back(item_rows[0]["id"].as<std::string>());
+    }
+
+    if (question) {
+        Json::Value q;
+        q["item_id"] = item_ids.at(question->index);
+        q["field"] = question->field;
+        q["text"] = question->text.empty() ? Json::Value(Json::nullValue) : Json::Value(question->text);
+        const std::string question_sql = "UPDATE drafts SET question = $2::jsonb WHERE id = $1::uuid";
+        const std::string question_text = toJsonText(q);
+        co_await db_->execSqlCoro(question_sql, draft_id, question_text);
+    }
+    co_return draft_id;
+}
+
+drogon::Task<void> DraftsRepository::createFailed(std::string user_id, std::string source,
+                                                  std::optional<int> voice_duration_sec, std::string failure_code) {
+    const std::string sql =
+        "INSERT INTO drafts (user_id, source, status, voice_duration_sec, failure_code) "
+        "VALUES ($1::uuid, $2, 'failed', NULLIF($3, '')::integer, $4)";
+    const std::string duration = voice_duration_sec ? std::to_string(*voice_duration_sec) : std::string();
+    co_await db_->execSqlCoro(sql, user_id, source, duration, failure_code);
 }
 
 drogon::Task<void> DraftsRepository::updateItem(std::string user_id, std::string draft_id, std::string item_id,
@@ -115,6 +153,14 @@ drogon::Task<bool> DraftsRepository::expenseCategoryExists(std::string code) {
     const std::string sql = "SELECT EXISTS (SELECT 1 FROM expense_categories WHERE code = $1) AS known";
     const auto rows = co_await db_->execSqlCoro(sql, code);
     co_return rows[0]["known"].as<bool>();
+}
+
+drogon::Task<std::vector<domain::ExpenseCategory>> DraftsRepository::expenseCategories() {
+    const std::string sql = "SELECT code, title FROM expense_categories ORDER BY position";
+    const auto rows = co_await db_->execSqlCoro(sql);
+    std::vector<domain::ExpenseCategory> out;
+    for (const auto& r : rows) out.push_back({r["code"].as<std::string>(), r["title"].as<std::string>()});
+    co_return out;
 }
 
 drogon::Task<std::size_t> DraftsRepository::purgeExpired() {

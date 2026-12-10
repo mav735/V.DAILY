@@ -25,6 +25,11 @@ std::string categoryName(const std::string& code) {
     return code;
 }
 
+// ", 16.12.2026" for a date field, "" when there is none.
+std::string datePart(const Json::Value& v, const char* prefix = ", ") {
+    return v.isString() ? prefix + formatDate(v.asString()) : std::string();
+}
+
 // One line per proposed entry: "• Финансы: 500 ₽ такси".
 std::string itemLine(const Json::Value& item) {
     const std::string category = item["category"].asString();
@@ -34,18 +39,43 @@ std::string itemLine(const Json::Value& item) {
         if (f["amount_minor"].isIntegral()) summary = formatRubles(f["amount_minor"].asInt64());
         if (f["description"].isString()) summary += (summary.empty() ? "" : " ") + f["description"].asString();
     } else if (category == "calendar") {
-        summary = f["title"].asString();
-        if (f["date"].isString()) summary += ", " + f["date"].asString();
+        summary = f["title"].asString() + datePart(f["date"]);
         if (f["time"].isString()) summary += " " + f["time"].asString();
     } else if (category == "food") {
         summary = f["description"].asString();
+        // FR-18: an estimate, and said so.
+        if (f["kcal"].isNumeric()) summary += ", ≈" + std::to_string(f["kcal"].asInt()) + " ккал";
+    } else if (category == "task") {
+        summary = f["text"].asString() + datePart(f["due_date"], ", до ");
     } else {
         summary = f["text"].asString();
     }
     return "• " + categoryName(category) + (summary.empty() ? "" : ": " + summary);
 }
 
+// The question of a clarifying draft: the model's wording, or ours for the
+// missing field (FR-10).
+std::string questionText(const Json::Value& question) {
+    if (question["text"].isString() && !question["text"].asString().empty()) return question["text"].asString();
+    const std::string field = question["field"].asString();
+    for (const char* known : {"amount_minor", "category", "date", "title", "description", "text"}) {
+        if (field == known) return Catalog::instance().render("ask_" + field);
+    }
+    return Catalog::instance().render("ask_details");
+}
+
+// "Распознал: «…»\n\n" before the answer to a voice message.
+std::string heardPrefix(const Json::Value& body) {
+    if (!body["transcript"].isString()) return {};
+    return Catalog::instance().render("voice_heard", {{"text", body["transcript"].asString()}}) + "\n\n";
+}
+
 }  // namespace
+
+std::string formatDate(const std::string& iso) {
+    if (iso.size() != 10 || iso[4] != '-' || iso[7] != '-') return iso;
+    return iso.substr(8, 2) + "." + iso.substr(5, 2) + "." + iso.substr(0, 4);
+}
 
 std::string formatRubles(std::int64_t amount_minor) {
     std::string out = std::to_string(amount_minor / 100);
@@ -60,17 +90,16 @@ std::string describeDraftReply(const Reply& reply) {
     const Catalog& c = Catalog::instance();
     if (reply.ok()) {
         const Json::Value& draft = reply.body;
-        if (draft["status"].asString() == "clarifying" && draft["question"]["text"].isString()) {
-            return draft["question"]["text"].asString();
-        }
-        // A voice draft before extraction (I05): show what was heard.
-        if (draft["status"].asString() == "received" && draft["transcript"].isString()) {
-            return c.render("voice_transcribed", {{"text", draft["transcript"].asString()}});
-        }
         std::string items;
         for (const auto& item : draft["items"]) items += (items.empty() ? "" : "\n") + itemLine(item);
-        return c.render("draft_proposed", {{"items", items}});
+        std::string out = heardPrefix(draft) + c.render("draft_proposed", {{"items", items}});
+        if (draft["status"].asString() == "clarifying" && draft["question"].isObject()) {
+            out += "\n\n" + questionText(draft["question"]);
+        }
+        // Until review buttons exist (I11) the draft cannot be saved from the chat.
+        return out + "\n\n" + c.render("review_pending");
     }
+    if (reply.code == "NOTHING_TO_SAVE") return heardPrefix(reply.body) + c.render("nothing_found");
     if (reply.code == "MESSAGE_TOO_LONG") return c.render("message_too_long", {{"limit", kMessageLimit}});
     if (reply.code == "TRANSCRIPT_TOO_LONG") return c.render("transcript_too_long", {{"limit", kMessageLimit}});
     if (reply.code == "EMPTY_MESSAGE") return c.render("empty_message");

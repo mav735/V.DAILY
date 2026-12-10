@@ -16,8 +16,8 @@
 namespace vdaily::services {
 
 // Review of a draft before anything is saved: read, edit one item (FR-07),
-// confirm (FR-08, FR-11, FR-12), cancel (FR-09). Creating drafts from text
-// and voice comes with extraction (I05) and speech recognition (I04).
+// confirm (FR-08, FR-11, FR-12), cancel (FR-09). Drafts are created by
+// IntakeService from text and voice.
 class DraftService {
    public:
     explicit DraftService(std::shared_ptr<drogon::orm::DbClient> db) : db_(std::move(db)) {}

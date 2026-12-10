@@ -67,7 +67,8 @@ class BotTest(unittest.TestCase):
         final = by_method(calls, "editMessageText")
         self.assertEqual(len(final), 1)
         self.assertEqual(final[0]["message_id"], progress_id(calls))
-        self.assertNotEqual(final[0]["text"], "Обрабатываю…")
+        # fake_llm.py makes any message a note; the bot lists it (FR-06).
+        self.assertIn("Вот что я нашёл:\n• Дневник: Потратил 500 на такси", final[0]["text"])
         # Unknown to the backend: the bot registered the user and retried.
         self.assertEqual(vdaily.psql(f"SELECT count(*) FROM users WHERE tg_id = {tg_id}"), "1")
 
@@ -89,7 +90,8 @@ class BotTest(unittest.TestCase):
         edits = by_method(calls, "editMessageText")
         self.assertEqual(len(edits), 1)
         # fake_stt.py answers its default phrase for the fake download.
-        self.assertIn("«Тестовое голосовое сообщение.»", edits[0]["text"])
+        self.assertTrue(edits[0]["text"].startswith("Распознал: «Тестовое голосовое сообщение.»"))
+        self.assertIn("• Дневник: Тестовое голосовое сообщение.", edits[0]["text"])
 
     def test_photo_gets_a_hint(self):
         self.tg.push(vdaily.message(710005, photo=[{"file_id": "P1"}]))

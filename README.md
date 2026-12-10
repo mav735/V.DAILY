@@ -34,6 +34,14 @@ curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 
 Распознавание речи — контейнер `stt` (GigaAM v4 на CPU, образ около 3,4 ГБ с весами модели; первая сборка скачивает PyTorch и веса). Ему нужны 2 ядра и до 3 ГБ памяти. Настройки: `STT_THREADS` (2) и `STT_CPUS` (2) — сколько ядер отдать модели, `STT_MAX_SECONDS` (180) — самое длинное голосовое; у backend `STT_TIMEOUT_SECONDS` (15). Без `stt` текстовые сообщения работают, голосовые получают «не получилось обработать».
 
+Языковая модель разбирает сообщения на записи. Backend ходит в любой OpenAI-совместимый API: `LLM_URL` (до `/v1` включительно), `LLM_MODEL`, `LLM_API_KEY` (пусто — без ключа), `LLM_TIMEOUT_SECONDS` (10), `LLM_THINKING` (`off`, `on` или пусто — не передавать). По умолчанию это локальная Qwen4 на sancock: сервер basalt слушает только `127.0.0.1:8082`, поэтому контейнер ходит к нему через relay на docker-мосту `172.17.0.1:18082`. После перезагрузки sancock relay нужно поднять заново:
+
+```bash
+tmux new -d -s llm-relay "socat -d TCP-LISTEN:18082,bind=172.17.0.1,reuseaddr,fork TCP:127.0.0.1:8082 2>&1 | tee ~/logs/llm-relay.log"
+```
+
+Без модели сообщения получают «не получилось обработать», черновики не создаются.
+
 Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
 
 `INTERNAL_API_SECRET` — не короче 24 символов (`openssl rand -hex 32`), иначе backend не стартует.
@@ -58,9 +66,10 @@ scripts/test-migrations.sh        # up -> down -> up и проверки схе�
 docker build -f docker/dockerfiles/tgbot-unit.Dockerfile -t vdaily-tgbot-unit . && docker run --rm vdaily-tgbot-unit
 scripts/test-api.sh               # API и бот на живом стеке: postgres -> migrate -> backend -> tgbot
 scripts/test-stt.sh               # сервис распознавания с настоящей моделью: точность и время на stt/tests/fixtures
+scripts/test-llm.sh               # разбор на записи с настоящей моделью: 39 фраз через backend
 ```
 
-API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот. Вместо настоящей модели в этих тестах работает фейковый STT (`fake_stt.py`): ответ задаётся содержимым «аудио», например `TEXT:Потратил 500 рублей`. Настоящую модель проверяет `scripts/test-stt.sh`: юнит-тесты HTTP-слоя сервиса, затем контейнер с моделью распознаёт фикстуры (записи из FLEURS и два настоящих голосовых из Telegram), и тест сверяет текст с эталоном и время с бюджетом NFR-02.
+API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот. Вместо настоящих моделей в этих тестах работают фейковый STT (`fake_stt.py`) и фейковая LLM (`fake_llm.py`): ответ задаётся содержимым «аудио», например `TEXT:Потратил 500 рублей`, и текстом сообщения, например `LLM:NONE` или `LLM:JSON {...}` с готовым ответом модели. Настоящую модель проверяет `scripts/test-stt.sh`: юнит-тесты HTTP-слоя сервиса, затем контейнер с моделью распознаёт фикстуры (записи из FLEURS и два настоящих голосовых из Telegram), и тест сверяет текст с эталоном и время с бюджетом NFR-02. Настоящую LLM проверяет `scripts/test-llm.sh` (в CI его нет — нужна модель): фразы дневника идут текстовыми сообщениями через backend, и тест сверяет предложенные записи, суммы и даты с ожидаемыми. Его стоит запускать после правки промпта `backend/resources/extract_prompt.txt` или смены модели; другую модель задают `VDAILY_LLM_URL`, `VDAILY_LLM_MODEL`, `VDAILY_LLM_API_KEY`, `VDAILY_LLM_THINKING`.
 
 CI запускает пять задач: юнит-тесты backend, юнит-тесты бота, миграции, API- и e2e-тесты, сервис распознавания с настоящей моделью. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
 

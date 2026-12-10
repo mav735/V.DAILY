@@ -23,13 +23,13 @@ class MessageLimitTest(unittest.TestCase):
 
     def test_1000_passes_1001_is_refused_without_a_draft(self):
         ok = self.text("я" * 1000)
-        self.assertNotEqual(ok.status, 422)  # passes the limit; extraction (I05) answers next
+        self.assertEqual(ok.status, 201)  # fake_llm.py makes it a note
         too_long = self.text("я" * 1001)
         self.assertEqual(too_long.status, 422)
         self.assertEqual(too_long.json()["code"], "MESSAGE_TOO_LONG")
-        self.assertEqual(self.text("😀" * 1000).status, ok.status)
+        self.assertEqual(self.text("😀" * 1000).status, 201)
         self.assertEqual(self.text("😀" * 1001).json()["code"], "MESSAGE_TOO_LONG")
-        self.assertEqual(drafts_of(self.tg_id), 0)
+        self.assertEqual(drafts_of(self.tg_id), 2)  # only the two that fit
 
     def test_empty_and_malformed(self):
         self.assertEqual(self.text("  \n ").json()["code"], "EMPTY_MESSAGE")

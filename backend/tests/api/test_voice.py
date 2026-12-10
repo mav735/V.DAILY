@@ -1,4 +1,4 @@
-"""Voice messages (I04, FR-03, FR-26, FR-27) against fake_stt.py."""
+"""Voice messages (I04, FR-03, FR-26, FR-27) against fake_stt.py and fake_llm.py."""
 
 import unittest
 
@@ -16,16 +16,32 @@ class VoiceTest(unittest.TestCase):
     def setUpClass(cls):
         vdaily.start_user(cls.tg_id, "Europe/Moscow")
 
-    def test_transcript_becomes_a_received_draft(self):
+    def test_transcript_becomes_a_proposed_draft(self):
         resp = vdaily.voice(self.tg_id, "TEXT:Потратил 500 рублей на такси.".encode())
         self.assertEqual(resp.status, 201)
         draft = resp.json()
-        self.assertEqual((draft["status"], draft["source"], draft["items"]), ("received", "voice", []))
+        self.assertEqual((draft["status"], draft["source"]), ("proposed", "voice"))
         self.assertEqual(draft["transcript"], "Потратил 500 рублей на такси.")
+        # fake_llm.py makes any message a note.
+        self.assertEqual(draft["items"][0]["fields"], {"text": "Потратил 500 рублей на такси."})
         row = vdaily.psql(f"SELECT input_text || '|' || voice_duration_sec FROM drafts WHERE id = '{draft['id']}'")
         self.assertEqual(row, "Потратил 500 рублей на такси.|5")  # duration measured by STT (4.6 s), not claimed
         again = vdaily.internal("GET", f"/v1/internal/drafts/{draft['id']}?tg_id={self.tg_id}")
         self.assertEqual(again.json()["transcript"], draft["transcript"])
+
+    def test_extraction_answers_carry_the_transcript(self):
+        tg_id = 750003
+        vdaily.start_user(tg_id)
+        nothing = vdaily.voice(tg_id, b"TEXT:LLM:NONE")
+        self.assertEqual((nothing.status, nothing.json()["code"]), (422, "NOTHING_TO_SAVE"))
+        self.assertEqual(nothing.json()["transcript"], "LLM:NONE")
+        failed = vdaily.voice(tg_id, b"TEXT:LLM:FAIL")
+        self.assertEqual((failed.status, failed.json()["code"]), (502, "EXTRACTION_FAILED"))
+        self.assertEqual(failed.json()["transcript"], "LLM:FAIL")
+        # The failure is recorded with the measured duration, not the text.
+        row = vdaily.psql("SELECT d.status || '|' || coalesce(d.input_text, '-') || '|' || d.voice_duration_sec "
+                          f"FROM drafts d JOIN users u ON u.id = d.user_id WHERE u.tg_id = {tg_id}")
+        self.assertEqual(row, "failed|-|5")
 
     def test_large_upload_reaches_the_recognizer(self):
         # Bigger than Drogon keeps in memory (64 KB): the body goes to a temp file.

@@ -64,4 +64,11 @@ drogon::Task<bool> UsersRepository::timezoneExists(std::string timezone) {
     co_return rows[0]["known"].as<bool>();
 }
 
+drogon::Task<UsersRepository::LocalClock> UsersRepository::localClock(std::string timezone) {
+    const std::string sql =
+        "SELECT to_char(now() AT TIME ZONE $1, 'YYYY-MM-DD') AS date, to_char(now() AT TIME ZONE $1, 'HH24:MI') AS time";
+    const auto rows = co_await db_->execSqlCoro(sql, timezone);
+    co_return LocalClock{rows[0]["date"].as<std::string>(), rows[0]["time"].as<std::string>()};
+}
+
 }  // namespace vdaily::repositories

@@ -26,6 +26,8 @@ FROM drogon-base AS test
 WORKDIR /src
 COPY backend/CMakeLists.txt ./
 COPY backend/src ./src
+COPY backend/resources ./resources
+COPY backend/cmake ./cmake
 COPY backend/tests ./tests
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
     && cmake --build build -j"$(nproc)" --target backend_unit_tests
