@@ -55,6 +55,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/internal/users/{tg_id}/timezone:
@@ -311,6 +312,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/app/me/timezone:
     put:
@@ -440,7 +442,7 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid input
+      description: "Invalid input: BAD_REQUEST, INVALID_TIMEZONE (not an IANA zone known to the tz database)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unauthorized:
       description: Missing or invalid credentials

@@ -74,11 +74,11 @@ def app(method, path, tg_id, body=None, **kw):
 
 def psql(sql):
     """Run SQL in the test database and return stdout (tab-separated rows)."""
-    cmd = [
-        "docker", "compose",
-        "-p", os.environ["VDAILY_COMPOSE_PROJECT"],
-        "--env-file", os.environ["VDAILY_COMPOSE_ENV_FILE"],
-        "-f", os.path.join(os.environ["VDAILY_ROOT"], "compose.yml"),
+    cmd = ["docker", "compose", "-p", os.environ["VDAILY_COMPOSE_PROJECT"],
+           "--env-file", os.environ["VDAILY_COMPOSE_ENV_FILE"]]
+    for path in os.environ["VDAILY_COMPOSE_FILES"].split(":"):
+        cmd += ["-f", path]
+    cmd += [
         "exec", "-T", "postgres",
         "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-F", "\t",
         "-U", os.environ.get("POSTGRES_USER", "vdaily"),
@@ -88,3 +88,46 @@ def psql(sql):
     if out.returncode != 0:
         raise RuntimeError(f"psql failed: {out.stderr}")
     return out.stdout.strip()
+
+
+FAKE_TELEGRAM_URL = os.environ.get("VDAILY_FAKE_TELEGRAM_URL", "http://127.0.0.1:8081")
+
+
+class FakeTelegram:
+    """Control side of fake_telegram.py: feed updates to the tgbot and read
+    the Bot API calls it made."""
+
+    def __init__(self):
+        self.seen = len(self.calls_since(0))
+
+    @staticmethod
+    def calls_since(since):
+        with urllib.request.urlopen(f"{FAKE_TELEGRAM_URL}/control/calls?since={since}", timeout=10) as resp:
+            return json.loads(resp.read())
+
+    @staticmethod
+    def push(update):
+        req = urllib.request.Request(FAKE_TELEGRAM_URL + "/control/updates", data=json.dumps(update).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read())
+
+    def wait_calls(self, count, timeout=20):
+        """Wait until the bot made `count` new Bot API calls; return them."""
+        deadline = time.time() + timeout
+        while True:
+            calls = self.calls_since(self.seen)
+            if len(calls) >= count or time.time() > deadline:
+                self.seen += len(calls)
+                return calls
+            time.sleep(0.2)
+
+
+def message(tg_id, text=None, **extra):
+    """A private-chat message update from Telegram user tg_id."""
+    msg = {"message_id": 1, "from": {"id": tg_id, "first_name": "Тест", "language_code": "ru"},
+           "chat": {"id": tg_id, "type": "private"}, "date": int(time.time())}
+    if text is not None:
+        msg["text"] = text
+    msg.update(extra)
+    return {"message": msg}

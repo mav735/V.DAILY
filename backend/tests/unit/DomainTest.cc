@@ -4,6 +4,7 @@
 
 #include "domain/Category.h"
 #include "domain/DraftStatus.h"
+#include "domain/User.h"
 
 using namespace vdaily::domain;
 
@@ -70,4 +71,15 @@ DROGON_TEST(draft_cannot_skip_review_or_leave_final_state) {
     CHECK(!isFinal(S::Proposed));
     CHECK(!isFinal(S::Clarifying));
     CHECK(!isFinal(S::Received));
+}
+
+DROGON_TEST(timezone_name_shape) {
+    for (const char* ok : {"Europe/Moscow", "UTC", "Asia/Yekaterinburg", "America/Argentina/Buenos_Aires",
+                           "Etc/GMT+3", "America/Port-au-Prince"}) {
+        CHECK(looksLikeTimezone(ok));
+    }
+    for (const char* bad : {"", "/Europe", "Europe/", "Europe//Moscow", "../etc/passwd", "Europe/Moscow;DROP",
+                            "posix/Europe/Moscow", "right/UTC", "Москва"}) {
+        CHECK(!looksLikeTimezone(bad));
+    }
 }

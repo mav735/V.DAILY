@@ -1,6 +1,7 @@
 name: vdaily
 
-# Local stack: postgres, one-shot migrations, backend.
+# Local stack: postgres, one-shot migrations, backend; the Telegram bot with
+# `--profile bot` (needs TELEGRAM_BOT_TOKEN).
 # Secrets come from .env (see .env.example); defaults are for local dev only.
 
 services:
@@ -57,6 +58,23 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+  tgbot:
+    profiles: ["bot"]
+    build:
+      context: .
+      dockerfile: docker/dockerfiles/tgbot.Dockerfile
+    image: vdaily-tgbot:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+      BACKEND_URL: http://backend:8080
+      MINIAPP_URL: ${MINIAPP_URL:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
 volumes:
   pgdata:

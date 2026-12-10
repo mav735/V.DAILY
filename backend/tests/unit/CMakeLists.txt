@@ -7,6 +7,7 @@ add_executable(backend_unit_tests
     ../../src/auth/TelegramInitData.cc
     ../../src/domain/Category.cc
     ../../src/domain/DraftStatus.cc
+    ../../src/domain/User.cc
 )
 
 target_include_directories(backend_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../src)

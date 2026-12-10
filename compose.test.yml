@@ -1,0 +1,25 @@
+# Additions for scripts/test-api.sh: a fake Telegram Bot API the tgbot polls
+# instead of api.telegram.org. Never used outside tests.
+
+services:
+  fake-telegram:
+    image: python:3.13-slim
+    command: ["python", "-I", "/fake/fake_telegram.py"]
+    volumes:
+      - ./backend/tests/api/fake_telegram.py:/fake/fake_telegram.py:ro
+    ports:
+      - "127.0.0.1:0:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  tgbot:
+    depends_on:
+      fake-telegram:
+        condition: service_healthy
+    environment:
+      TELEGRAM_API_URL: http://fake-telegram:8081
+      MINIAPP_URL: https://miniapp.test
+      GETUPDATES_TIMEOUT_SECONDS: 2

@@ -9,8 +9,10 @@
 | Путь | Что там |
 | --- | --- |
 | `backend/` | REST API на Drogon (C++20) |
+| `tgbot/` | Telegram-бот на Drogon: long polling, единственный, кто говорит с Telegram |
+| `tgbot/resources/` | Все тексты бота и список часовых поясов |
 | `backend/tests/unit/` | Юнит-тесты (Drogon test framework) |
-| `backend/tests/api/` | API-тесты на живом стеке (Python, stdlib) |
+| `backend/tests/api/` | API-тесты и e2e-тесты бота на живом стеке (Python, stdlib) |
 | `.github/workflows/` | CI |
 | `migrations/backend/` | Миграции PostgreSQL (golang-migrate) |
 | `scripts/` | Служебные скрипты |
@@ -30,7 +32,9 @@ curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 
 Переменные окружения backend: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CONNECTIONS`, `INTERNAL_API_SECRET` (доступ бота к `/v1/internal/*`), `TELEGRAM_BOT_TOKEN` (только проверка initData Mini App), `CORS_ALLOWED_ORIGINS`, `MINIAPP_AUTH_MAX_AGE_SECONDS`.
 
-Необязательные: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`).
+Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
+
+Необязательные для backend: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`).
 
 ## Окружения
 
@@ -47,11 +51,12 @@ curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 ```bash
 docker build -f docker/dockerfiles/backend-unit.Dockerfile -t vdaily-backend-unit . && docker run --rm vdaily-backend-unit
 scripts/test-migrations.sh        # up -> down -> up и проверки схемы
-scripts/test-api.sh               # API на живом стеке: postgres -> migrate -> backend
+docker build -f docker/dockerfiles/tgbot-unit.Dockerfile -t vdaily-tgbot-unit . && docker run --rm vdaily-tgbot-unit
+scripts/test-api.sh               # API и бот на живом стеке: postgres -> migrate -> backend -> tgbot
 ```
 
-API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`.
+API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот.
 
-CI запускает три задачи: юнит-тесты backend, миграции, API-тесты. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
+CI запускает четыре задачи: юнит-тесты backend, юнит-тесты бота, миграции, API- и e2e-тесты. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
 
 Первая сборка компилирует Drogon из исходников (несколько минут), дальше слой берётся из кеша.
