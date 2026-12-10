@@ -24,6 +24,19 @@ void addCorsHeaders(const drogon::HttpResponsePtr& resp, const std::string& orig
     resp->addHeader("Access-Control-Max-Age", "600");
 }
 
+// LOG_LEVEL (TRACE, DEBUG, INFO, WARN, ERROR) overrides config.json per environment.
+void applyLogLevelFromEnv() {
+    const char* raw = std::getenv("LOG_LEVEL");
+    if (raw == nullptr || *raw == '\0') return;
+    const std::string level = raw;
+    if (level == "TRACE") drogon::app().setLogLevel(trantor::Logger::kTrace);
+    else if (level == "DEBUG") drogon::app().setLogLevel(trantor::Logger::kDebug);
+    else if (level == "INFO") drogon::app().setLogLevel(trantor::Logger::kInfo);
+    else if (level == "WARN") drogon::app().setLogLevel(trantor::Logger::kWarn);
+    else if (level == "ERROR") drogon::app().setLogLevel(trantor::Logger::kError);
+    else LOG_WARN << "unknown LOG_LEVEL '" << level << "', keeping config.json level";
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -33,6 +46,7 @@ int main(int argc, char* argv[]) {
     const std::string config_path = (argc > 1) ? argv[1] : "config.json";
     drogon::app().loadConfigFile(config_path);
     vdaily::config::AppConfig::load();
+    applyLogLevelFromEnv();
 
     // Register the database before run(): handlers fetch it by name "default".
     {

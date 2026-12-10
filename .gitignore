@@ -23,3 +23,6 @@ compile_commands.json
 # Logs
 logs
 *.log
+
+# Python
+__pycache__/

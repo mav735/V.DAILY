@@ -1,0 +1,65 @@
+# Checks every pull request and every push to main. All jobs run in docker,
+# the same way as locally (README, "Тесты"). The Drogon toolchain layer is
+# cached in the GitHub Actions cache, so only the first run compiles Drogon.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-unit:
+    name: Backend unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/backend-unit.Dockerfile
+          tags: vdaily-backend-unit
+          load: true
+          cache-from: type=gha,scope=backend-unit
+          cache-to: type=gha,mode=max,scope=backend-unit
+      - name: Test
+        run: docker run --rm vdaily-backend-unit
+
+  migrations:
+    name: Migrations up/down/up and schema invariants
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/test-migrations.sh
+
+  api:
+    name: API tests on the compose stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/backend.Dockerfile
+          tags: vdaily-backend:local
+          load: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Test
+        run: scripts/test-api.sh
+        env:
+          VDAILY_NO_BUILD: "1"

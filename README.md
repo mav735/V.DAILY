@@ -10,6 +10,8 @@
 | --- | --- |
 | `backend/` | REST API на Drogon (C++20) |
 | `backend/tests/unit/` | Юнит-тесты (Drogon test framework) |
+| `backend/tests/api/` | API-тесты на живом стеке (Python, stdlib) |
+| `.github/workflows/` | CI |
 | `migrations/backend/` | Миграции PostgreSQL (golang-migrate) |
 | `scripts/` | Служебные скрипты |
 | `docker/dockerfiles/` | Dockerfile сервисов |
@@ -28,11 +30,28 @@ curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 
 Переменные окружения backend: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CONNECTIONS`, `INTERNAL_API_SECRET` (доступ бота к `/v1/internal/*`), `TELEGRAM_BOT_TOKEN` (только проверка initData Mini App), `CORS_ALLOWED_ORIGINS`, `MINIAPP_AUTH_MAX_AGE_SECONDS`.
 
-Тесты:
+Необязательные: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`).
+
+## Окружения
+
+| Окружение | Как поднимается | Настройки |
+| --- | --- | --- |
+| Локальное | `docker compose up --build -d` | `.env` по образцу `.env.example` |
+| Тестовое | `scripts/test-api.sh` — одноразовый compose-проект со своей БД, удаляется после прогона | тестовые секреты внутри скрипта |
+| CI | GitHub Actions, `.github/workflows/ci.yml`, на каждый PR и push в `main` | те же скрипты, что и локально |
+
+Секреты задаются только переменными окружения, `config.json` их не содержит.
+
+## Тесты
 
 ```bash
 docker build -f docker/dockerfiles/backend-unit.Dockerfile -t vdaily-backend-unit . && docker run --rm vdaily-backend-unit
 scripts/test-migrations.sh        # up -> down -> up и проверки схемы
+scripts/test-api.sh               # API на живом стеке: postgres -> migrate -> backend
 ```
+
+API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`.
+
+CI запускает три задачи: юнит-тесты backend, миграции, API-тесты. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
 
 Первая сборка компилирует Drogon из исходников (несколько минут), дальше слой берётся из кеша.
