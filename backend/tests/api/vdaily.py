@@ -147,11 +147,12 @@ def seed_draft(tg_id, items, status="proposed", source="text", expired=False, ex
     """Insert a draft with items for tg_id the way extraction (I05) will.
     items: [(category, fields_dict)] or [(category, fields_dict, missing_list)].
     Returns (draft_id, [item_id, ...])."""
-    expires = f"now() - interval '{expired_minutes} minutes'" if expired else "now() + interval '24 hours'"
     decided = "now()" if status in ("saved", "cancelled") else "NULL"
+    # Inserted unexpired: the purge job (every second in tests) must not drop
+    # the draft between this statement and its items. Expired at the end.
     draft_id = psql(
-        f"INSERT INTO drafts (user_id, source, status, input_text, expires_at, decided_at) "
-        f"SELECT id, '{source}', '{status}', 'seed', {expires}, {decided} FROM users WHERE tg_id = {tg_id} RETURNING id")
+        f"INSERT INTO drafts (user_id, source, status, input_text, decided_at) "
+        f"SELECT id, '{source}', '{status}', 'seed', {decided} FROM users WHERE tg_id = {tg_id} RETURNING id")
     item_ids = []
     for pos, item in enumerate(items):
         category, fields = item[0], json.dumps(item[1], ensure_ascii=False).replace("'", "''")
@@ -159,4 +160,6 @@ def seed_draft(tg_id, items, status="proposed", source="text", expired=False, ex
         item_ids.append(psql(
             f"INSERT INTO draft_items (draft_id, position, proposed_category, proposed_fields, category, fields, missing) "
             f"VALUES ('{draft_id}', {pos}, '{category}', '{fields}', '{category}', '{fields}', '{missing}') RETURNING id"))
+    if expired:
+        psql(f"UPDATE drafts SET expires_at = now() - interval '{expired_minutes} minutes' WHERE id = '{draft_id}'")
     return draft_id, item_ids
