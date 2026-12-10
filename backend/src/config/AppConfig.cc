@@ -71,6 +71,10 @@ void AppConfig::load() {
     const int purge = envInt("DRAFT_PURGE_INTERVAL_SECONDS", static_cast<int>(cfg.draft_purge_interval.count()));
     if (purge <= 0) throw std::invalid_argument("DRAFT_PURGE_INTERVAL_SECONDS must be positive");
     cfg.draft_purge_interval = std::chrono::seconds(purge);
+    cfg.stt_url = envOr("STT_URL", cfg.stt_url);
+    const int stt_timeout = envInt("STT_TIMEOUT_SECONDS", static_cast<int>(cfg.stt_timeout.count()));
+    if (stt_timeout <= 0) throw std::invalid_argument("STT_TIMEOUT_SECONDS must be positive");
+    cfg.stt_timeout = std::chrono::seconds(stt_timeout);
     cfg.cors_allowed_origins = splitCsv(envOr("CORS_ALLOWED_ORIGINS"));
     g_config = std::move(cfg);
 }

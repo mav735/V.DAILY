@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 API_URL = os.environ.get("VDAILY_API_URL", "http://127.0.0.1:8080")
 INTERNAL_SECRET = os.environ.get("INTERNAL_API_SECRET", "")
@@ -91,6 +92,26 @@ def psql(sql):
 
 
 FAKE_TELEGRAM_URL = os.environ.get("VDAILY_FAKE_TELEGRAM_URL", "http://127.0.0.1:8081")
+FAKE_STT_URL = os.environ.get("VDAILY_FAKE_STT_URL", "http://127.0.0.1:8000")
+
+
+def stt_count():
+    """How many transcriptions fake_stt.py was asked for so far."""
+    with urllib.request.urlopen(FAKE_STT_URL + "/control/count", timeout=10) as resp:
+        return json.loads(resp.read())["count"]
+
+
+def voice(tg_id, data=b"OggS-fake", with_file=True, duration="3"):
+    """POST /v1/internal/drafts/voice as multipart/form-data, like the tgbot."""
+    boundary = uuid.uuid4().hex
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="tg_id"\r\n\r\n{tg_id}\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="duration_sec"\r\n\r\n{duration}\r\n').encode()
+    if with_file:
+        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="voice.ogg"\r\n'
+                 f'Content-Type: application/octet-stream\r\n\r\n').encode() + data + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    return internal("POST", "/v1/internal/drafts/voice", raw=body,
+                    headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 
 class FakeTelegram:

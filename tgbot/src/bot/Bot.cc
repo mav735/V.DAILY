@@ -63,6 +63,10 @@ std::string describeDraftReply(const Reply& reply) {
         if (draft["status"].asString() == "clarifying" && draft["question"]["text"].isString()) {
             return draft["question"]["text"].asString();
         }
+        // A voice draft before extraction (I05): show what was heard.
+        if (draft["status"].asString() == "received" && draft["transcript"].isString()) {
+            return c.render("voice_transcribed", {{"text", draft["transcript"].asString()}});
+        }
         std::string items;
         for (const auto& item : draft["items"]) items += (items.empty() ? "" : "\n") + itemLine(item);
         return c.render("draft_proposed", {{"items", items}});
@@ -71,6 +75,7 @@ std::string describeDraftReply(const Reply& reply) {
     if (reply.code == "TRANSCRIPT_TOO_LONG") return c.render("transcript_too_long", {{"limit", kMessageLimit}});
     if (reply.code == "EMPTY_MESSAGE") return c.render("empty_message");
     if (reply.code == "SPEECH_NOT_RECOGNIZED") return c.render("speech_not_recognized");
+    if (reply.code == "VOICE_TOO_LONG") return c.render("voice_too_big");
     switch (reply.status) {
         case 413: return c.render("voice_too_big");
         case 429: return c.render("rate_limited");

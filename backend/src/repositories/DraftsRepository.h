@@ -23,6 +23,11 @@ class DraftsRepository {
     // lock on the draft until the surrounding transaction ends.
     drogon::Task<std::optional<domain::Draft>> find(std::string draft_id, std::int64_t tg_id, bool lock = false);
 
+    // A new draft in status 'received' for the owner `user_id` (users.id);
+    // returns its id. The input already passed the 1000-character limit.
+    drogon::Task<std::string> createReceived(std::string user_id, std::string source, std::string input_text,
+                                             std::optional<int> voice_duration_sec);
+
     // Overwrites the current category, fields and missing list of one item.
     // `user_id` is the draft owner (domain::Draft::user_id).
     drogon::Task<void> updateItem(std::string user_id, std::string draft_id, std::string item_id,

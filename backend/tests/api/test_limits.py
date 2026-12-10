@@ -3,27 +3,12 @@ errors, rate limits, headers, purge of expired drafts."""
 
 import time
 import unittest
-import uuid
 
 import vdaily
 
 
 def drafts_of(tg_id):
     return int(vdaily.psql(f"SELECT count(*) FROM drafts d JOIN users u ON u.id = d.user_id WHERE u.tg_id = {tg_id}"))
-
-
-def voice(tg_id, data=b"OggS-fake", with_file=True):
-    """multipart/form-data body like the tgbot sends."""
-    boundary = uuid.uuid4().hex
-    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="tg_id"\r\n\r\n{tg_id}\r\n',
-             f'--{boundary}\r\nContent-Disposition: form-data; name="duration_sec"\r\n\r\n3\r\n']
-    body = "".join(parts).encode()
-    if with_file:
-        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="voice.ogg"\r\n'
-                 f'Content-Type: application/octet-stream\r\n\r\n').encode() + data + b"\r\n"
-    body += f"--{boundary}--\r\n".encode()
-    return vdaily.internal("POST", "/v1/internal/drafts/voice", raw=body,
-                           headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 
 class MessageLimitTest(unittest.TestCase):
@@ -57,9 +42,9 @@ class MessageLimitTest(unittest.TestCase):
         self.assertEqual(resp.json()["code"], "USER_NOT_FOUND")
 
     def test_voice_intake_validation(self):
-        self.assertNotIn(voice(self.tg_id).status, (400, 404, 422))
-        self.assertEqual(voice(self.tg_id, with_file=False).status, 400)
-        self.assertEqual(voice(749999).json()["code"], "USER_NOT_FOUND")
+        self.assertEqual(vdaily.voice(self.tg_id).status, 201)
+        self.assertEqual(vdaily.voice(self.tg_id, with_file=False).status, 400)
+        self.assertEqual(vdaily.voice(749999).json()["code"], "USER_NOT_FOUND")
         self.assertEqual(vdaily.internal("POST", "/v1/internal/drafts/voice", {"tg_id": self.tg_id}).status, 400)
 
 

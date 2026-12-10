@@ -86,7 +86,10 @@ class BotTest(unittest.TestCase):
         methods = [c["method"] for c in calls]
         self.assertIn("getFile", methods)
         self.assertIn("download", methods)
-        self.assertEqual(len(by_method(calls, "editMessageText")), 1)
+        edits = by_method(calls, "editMessageText")
+        self.assertEqual(len(edits), 1)
+        # fake_stt.py answers its default phrase for the fake download.
+        self.assertIn("«Тестовое голосовое сообщение.»", edits[0]["text"])
 
     def test_photo_gets_a_hint(self):
         self.tg.push(vdaily.message(710005, photo=[{"file_id": "P1"}]))

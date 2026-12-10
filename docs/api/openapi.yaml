@@ -111,7 +111,12 @@ paths:
     post:
       tags: [internal-drafts]
       summary: Turn a voice message into proposed entries (FR-03, FR-26, FR-27)
-      description: The transcript goes through the same pipeline as text; the 1000-character limit is checked on the transcript before extraction.
+      description: >-
+        Speech recognition first (the stt service), then the same pipeline as text; the 1000-character limit is
+        checked on the transcript before extraction. Nothing is stored when recognition fails or the limit is
+        exceeded. Until extraction (I05) the draft is returned with status "received", its transcript and no items.
+        422 codes: SPEECH_NOT_RECOGNIZED (no speech or undecodable audio), VOICE_TOO_LONG (over the recognizer's
+        duration limit), TRANSCRIPT_TOO_LONG (FR-27). 502 STT_FAILED: recognition unavailable or timed out (FR-26).
       security: [{ internalToken: [] }]
       requestBody:
         required: true
@@ -521,6 +526,9 @@ components:
         id: { type: string, format: uuid }
         status: { type: string, enum: [received, proposed, clarifying, saved, cancelled, failed] }
         source: { type: string, enum: [text, voice] }
+        transcript:
+          type: [string, "null"]
+          description: What speech recognition heard (source voice); null for text.
         question:
           type: [object, "null"]
           description: Set while status is clarifying (FR-10).

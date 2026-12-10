@@ -26,11 +26,13 @@
 
 ```bash
 cp .env.example .env              # заполнить секреты
-docker compose up --build -d      # postgres -> migrate -> backend
+docker compose up --build -d      # postgres -> migrate -> backend, stt
 curl http://127.0.0.1:8080/v1/health   # {"database":"ok","status":"ok"}
 ```
 
 Переменные окружения backend: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CONNECTIONS`, `INTERNAL_API_SECRET` (доступ бота к `/v1/internal/*`), `TELEGRAM_BOT_TOKEN` (только проверка initData Mini App), `CORS_ALLOWED_ORIGINS`, `MINIAPP_AUTH_MAX_AGE_SECONDS`.
+
+Распознавание речи — контейнер `stt` (GigaAM v4 на CPU, образ около 3,4 ГБ с весами модели; первая сборка скачивает PyTorch и веса). Ему нужны 2 ядра и до 3 ГБ памяти. Настройки: `STT_THREADS` (2) и `STT_CPUS` (2) — сколько ядер отдать модели, `STT_MAX_SECONDS` (180) — самое длинное голосовое; у backend `STT_TIMEOUT_SECONDS` (15). Без `stt` текстовые сообщения работают, голосовые получают «не получилось обработать».
 
 Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
 
@@ -55,10 +57,11 @@ docker build -f docker/dockerfiles/backend-unit.Dockerfile -t vdaily-backend-uni
 scripts/test-migrations.sh        # up -> down -> up и проверки схемы
 docker build -f docker/dockerfiles/tgbot-unit.Dockerfile -t vdaily-tgbot-unit . && docker run --rm vdaily-tgbot-unit
 scripts/test-api.sh               # API и бот на живом стеке: postgres -> migrate -> backend -> tgbot
+scripts/test-stt.sh               # сервис распознавания с настоящей моделью: точность и время на stt/tests/fixtures
 ```
 
-API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот.
+API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот. Вместо настоящей модели в этих тестах работает фейковый STT (`fake_stt.py`): ответ задаётся содержимым «аудио», например `TEXT:Потратил 500 рублей`. Настоящую модель проверяет `scripts/test-stt.sh`: юнит-тесты HTTP-слоя сервиса, затем контейнер с моделью распознаёт фикстуры из FLEURS, и тест сверяет текст с эталоном и время с бюджетом NFR-02.
 
-CI запускает четыре задачи: юнит-тесты backend, юнит-тесты бота, миграции, API- и e2e-тесты. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
+CI запускает пять задач: юнит-тесты backend, юнит-тесты бота, миграции, API- и e2e-тесты, сервис распознавания с настоящей моделью. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
 
 Первая сборка компилирует Drogon из исходников (несколько минут), дальше слой берётся из кеша.

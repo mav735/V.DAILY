@@ -1,7 +1,7 @@
 name: vdaily
 
-# Local stack: postgres, one-shot migrations, backend; the Telegram bot with
-# `--profile bot` (needs TELEGRAM_BOT_TOKEN).
+# Local stack: postgres, one-shot migrations, backend, speech recognition;
+# the Telegram bot with `--profile bot` (needs TELEGRAM_BOT_TOKEN).
 # Secrets come from .env (see .env.example); defaults are for local dev only.
 
 services:
@@ -59,8 +59,34 @@ services:
       DRAFTS_PER_MINUTE: ${DRAFTS_PER_MINUTE:-20}
       MINIAPP_REQUESTS_PER_MINUTE: ${MINIAPP_REQUESTS_PER_MINUTE:-120}
       DRAFT_PURGE_INTERVAL_SECONDS: ${DRAFT_PURGE_INTERVAL_SECONDS:-600}
+      STT_URL: http://stt:8000
+      STT_TIMEOUT_SECONDS: ${STT_TIMEOUT_SECONDS:-15}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+  # Speech recognition (I04): GigaAM v4 on the CPU, weights inside the image
+  # (~2.5 GB). Reachable only by the backend; text messages work without it.
+  stt:
+    build:
+      context: .
+      dockerfile: docker/dockerfiles/stt.Dockerfile
+    image: vdaily-stt:local
+    restart: unless-stopped
+    environment:
+      STT_THREADS: ${STT_THREADS:-2}
+      STT_MAX_SECONDS: ${STT_MAX_SECONDS:-180}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    cpus: ${STT_CPUS:-2}
+    mem_limit: 3g
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 120s
 
   tgbot:
     profiles: ["bot"]

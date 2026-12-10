@@ -35,7 +35,7 @@ std::string toPgArray(const std::vector<std::string>& items) {
 drogon::Task<std::optional<domain::Draft>> DraftsRepository::find(std::string draft_id, std::int64_t tg_id,
                                                                   bool lock) {
     std::string sql =
-        "SELECT d.id::text, d.user_id::text, d.status, d.source, d.question::text AS question, "
+        "SELECT d.id::text, d.user_id::text, d.status, d.source, d.input_text, d.question::text AS question, "
         "  d.expires_at < now() AS expired "
         "FROM drafts d JOIN users u ON u.id = d.user_id "
         "WHERE d.id = $1::uuid AND u.tg_id = $2";
@@ -49,6 +49,7 @@ drogon::Task<std::optional<domain::Draft>> DraftsRepository::find(std::string dr
     d.user_id = r["user_id"].as<std::string>();
     d.status = domain::parseDraftStatus(r["status"].as<std::string>()).value_or(domain::DraftStatus::Failed);
     d.source = r["source"].as<std::string>();
+    if (!r["input_text"].isNull()) d.input_text = r["input_text"].as<std::string>();
     d.question = r["question"].isNull() ? Json::Value(Json::nullValue) : parseJson(r["question"].as<std::string>());
     d.expired = r["expired"].as<bool>();
 
@@ -67,6 +68,17 @@ drogon::Task<std::optional<domain::Draft>> DraftsRepository::find(std::string dr
         d.items.push_back(std::move(item));
     }
     co_return d;
+}
+
+drogon::Task<std::string> DraftsRepository::createReceived(std::string user_id, std::string source,
+                                                         std::string input_text,
+                                                         std::optional<int> voice_duration_sec) {
+    const std::string sql =
+        "INSERT INTO drafts (user_id, source, status, input_text, voice_duration_sec) "
+        "VALUES ($1::uuid, $2, 'received', $3, NULLIF($4, '')::integer) RETURNING id::text AS id";
+    const std::string duration = voice_duration_sec ? std::to_string(*voice_duration_sec) : std::string();
+    const auto rows = co_await db_->execSqlCoro(sql, user_id, source, input_text, duration);
+    co_return rows[0]["id"].as<std::string>();
 }
 
 drogon::Task<void> DraftsRepository::updateItem(std::string user_id, std::string draft_id, std::string item_id,

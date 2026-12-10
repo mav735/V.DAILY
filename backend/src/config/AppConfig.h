@@ -38,6 +38,11 @@ struct AppConfig {
     // personal data that was never confirmed).
     std::chrono::seconds draft_purge_interval{600};
 
+    // Speech recognition service (stt/, I04) and how long to wait for it.
+    // NFR-02 gives a voice message 20 s for recognition and extraction.
+    std::string stt_url{"http://stt:8000"};
+    std::chrono::seconds stt_timeout{15};
+
     // Origins allowed to call /v1/app/* from the browser (Mini App host).
     // Empty means the reverse proxy owns CORS.
     std::vector<std::string> cors_allowed_origins;

@@ -91,3 +91,24 @@ jobs:
         run: scripts/test-api.sh
         env:
           VDAILY_NO_BUILD: "1"
+
+  stt:
+    name: Speech recognition service with the real model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build STT image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/stt.Dockerfile
+          tags: vdaily-stt:local
+          load: true
+          cache-from: type=gha,scope=stt
+          cache-to: type=gha,mode=max,scope=stt
+      - name: Test
+        run: scripts/test-stt.sh
+        env:
+          VDAILY_NO_BUILD: "1"

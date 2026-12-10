@@ -2,6 +2,7 @@
 
 #include <json/json.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,7 @@ struct Draft {
     std::string user_id;
     DraftStatus status{DraftStatus::Received};
     std::string source;              // "text" | "voice"
+    std::optional<std::string> input_text;  // message text or voice transcript
     Json::Value question;            // null unless clarifying
     bool expired{false};             // expires_at has passed
     std::vector<DraftItem> items;    // by position

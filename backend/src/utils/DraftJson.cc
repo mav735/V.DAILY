@@ -9,6 +9,9 @@ Json::Value toJson(const domain::Draft& draft) {
     out["id"] = draft.id;
     out["status"] = std::string(domain::toCode(draft.status));
     out["source"] = draft.source;
+    // What speech recognition heard, so the user can see a misheard word.
+    out["transcript"] = (draft.source == "voice" && draft.input_text) ? Json::Value(*draft.input_text)
+                                                                       : Json::Value(Json::nullValue);
     out["question"] = draft.question;
     out["items"] = Json::Value(Json::arrayValue);
     for (const auto& item : draft.items) {

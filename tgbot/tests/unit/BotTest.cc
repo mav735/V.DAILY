@@ -237,6 +237,17 @@ DROGON_TEST(draft_reply_texts) {
     CHECK(describeDraftReply(error(429, "RATE_LIMITED")) == msg("rate_limited"));
     CHECK(describeDraftReply(error(502, "PROCESSING_FAILED")) == msg("processing_failed"));
     CHECK(describeDraftReply(error(500, "INTERNAL_ERROR")) == msg("internal_error"));
+    CHECK(describeDraftReply(error(422, "VOICE_TOO_LONG")) == msg("voice_too_big"));
+    CHECK(describeDraftReply(error(422, "SPEECH_NOT_RECOGNIZED")) == msg("speech_not_recognized"));
+    CHECK(describeDraftReply(error(422, "TRANSCRIPT_TOO_LONG")).find("1000") != std::string::npos);
+    CHECK(describeDraftReply(error(502, "STT_FAILED")) == msg("processing_failed"));
+
+    Json::Value heard;
+    heard["status"] = "received";
+    heard["source"] = "voice";
+    heard["transcript"] = "Потратил 500 рублей на такси.";
+    heard["items"] = Json::Value(Json::arrayValue);
+    CHECK(describeDraftReply(Reply{201, "", heard}).find("«Потратил 500 рублей на такси.»") != std::string::npos);
 
     Json::Value draft;
     draft["status"] = "proposed";
@@ -269,7 +280,7 @@ DROGON_TEST(every_message_key_used_by_the_bot_exists) {
     for (const char* key : {"welcome", "welcome_no_app", "help", "open_app_button", "ask_timezone", "timezone_saved",
                             "timezone_saved_toast", "processing", "message_too_long", "transcript_too_long",
                             "empty_message", "speech_not_recognized", "processing_failed", "not_ready",
-                            "voice_too_big", "rate_limited", "unsupported", "internal_error", "draft_proposed",
+                            "voice_too_big", "rate_limited", "unsupported", "internal_error", "draft_proposed", "voice_transcribed",
                             "category_calendar", "category_finance", "category_food", "category_task",
                             "category_journal"}) {
         CHECK(!msg(key).empty());
