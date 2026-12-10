@@ -61,6 +61,15 @@ class DraftService {
     drogon::Task<DraftResult> cancel(std::string draft_id, std::int64_t tg_id);
 
    private:
+    // The work of patchItem / confirm inside `trans`. They never commit or
+    // roll back: the public methods do, after these return and drop `trans`.
+    static drogon::Task<DraftResult> patchItemIn(std::shared_ptr<drogon::orm::DbClient> trans, std::string draft_id,
+                                                 std::string item_id, std::int64_t tg_id,
+                                                 std::optional<domain::Category> category,
+                                                 std::optional<Json::Value> fields);
+    static drogon::Task<ConfirmResult> confirmIn(std::shared_ptr<drogon::orm::DbClient> trans, std::string draft_id,
+                                                 std::int64_t tg_id);
+
     std::shared_ptr<drogon::orm::DbClient> db_;
 };
 

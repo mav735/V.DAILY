@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "domain/EntryFields.h"
+#include "repositories/Commit.h"
 #include "repositories/DraftsRepository.h"
 #include "repositories/EntriesRepository.h"
 #include "repositories/UsersRepository.h"
@@ -60,90 +61,115 @@ drogon::Task<DraftService::DraftResult> DraftService::patchItem(std::string draf
                                                                 std::optional<domain::Category> category,
                                                                 std::optional<Json::Value> fields) {
     auto trans = co_await db_->newTransactionCoro();
-    DraftsRepository drafts{trans};
-    // Any early answer must not commit: a Drogon transaction commits when dropped.
-    const auto fail = [&](Error error, std::vector<std::string> details = {}) {
-        trans->rollback();
-        return DraftResult{error, {}, std::move(details)};
-    };
+    std::shared_ptr<drogon::orm::DbClient> client = trans;
+    std::optional<DraftResult> result;
     try {
-        auto draft = co_await drafts.find(draft_id, tg_id, /*lock=*/true);
-        if (!draft) co_return fail(Error::NotFound);
-        if (draft->status != DraftStatus::Proposed) co_return fail(Error::NotEditable);
-        if (draft->expired) co_return fail(Error::Expired);
-
-        const domain::DraftItem* item = nullptr;
-        for (const auto& it : draft->items) {
-            if (it.id == item_id) item = &it;
-        }
-        if (item == nullptr) co_return fail(Error::ItemNotFound);
-
-        const domain::Category target = category.value_or(item->category);
-        const Json::Value merged = mergeFields(*item, target, fields);
-        auto check = domain::checkFields(target, merged);
-        if (!check.ok()) co_return fail(Error::InvalidFields, check.errors);
-        if (check.fields.isMember("category")) {
-            const std::string code = check.fields["category"].asString();
-            const bool known = co_await drafts.expenseCategoryExists(code);
-            if (!known) co_return fail(Error::InvalidFields, {"category: unknown expense category"});
-        }
-
-        co_await drafts.updateItem(draft->user_id, draft->id, item->id, target, check.fields, check.missing);
-        auto updated = co_await drafts.find(draft_id, tg_id);
-        co_return DraftResult{Error::None, std::move(updated), {}};
+        auto r = co_await patchItemIn(client, std::move(draft_id), std::move(item_id), tg_id, category, std::move(fields));
+        result = std::move(r);
     } catch (...) {
         trans->rollback();
         throw;
     }
+    client.reset();
+    if (result->error != Error::None) {
+        trans->rollback();
+        co_return std::move(*result);
+    }
+    co_await repositories::commit(std::move(trans));
+    co_return std::move(*result);
+}
+
+drogon::Task<DraftService::DraftResult> DraftService::patchItemIn(std::shared_ptr<drogon::orm::DbClient> trans,
+                                                                  std::string draft_id, std::string item_id,
+                                                                  std::int64_t tg_id,
+                                                                  std::optional<domain::Category> category,
+                                                                  std::optional<Json::Value> fields) {
+    DraftsRepository drafts{trans};
+    auto draft = co_await drafts.find(draft_id, tg_id, /*lock=*/true);
+    if (!draft) co_return DraftResult{Error::NotFound, {}, {}};
+    if (draft->status != DraftStatus::Proposed) co_return DraftResult{Error::NotEditable, {}, {}};
+    if (draft->expired) co_return DraftResult{Error::Expired, {}, {}};
+
+    const domain::DraftItem* item = nullptr;
+    for (const auto& it : draft->items) {
+        if (it.id == item_id) item = &it;
+    }
+    if (item == nullptr) co_return DraftResult{Error::ItemNotFound, {}, {}};
+
+    const domain::Category target = category.value_or(item->category);
+    const Json::Value merged = mergeFields(*item, target, fields);
+    auto check = domain::checkFields(target, merged);
+    if (!check.ok()) co_return DraftResult{Error::InvalidFields, {}, check.errors};
+    if (check.fields.isMember("category")) {
+        const std::string code = check.fields["category"].asString();
+        const bool known = co_await drafts.expenseCategoryExists(code);
+        if (!known) co_return DraftResult{Error::InvalidFields, {}, {"category: unknown expense category"}};
+    }
+
+    co_await drafts.updateItem(draft->user_id, draft->id, item->id, target, check.fields, check.missing);
+    auto updated = co_await drafts.find(draft_id, tg_id);
+    co_return DraftResult{Error::None, std::move(updated), {}};
 }
 
 drogon::Task<DraftService::ConfirmResult> DraftService::confirm(std::string draft_id, std::int64_t tg_id) {
     auto trans = co_await db_->newTransactionCoro();
-    DraftsRepository drafts{trans};
-    EntriesRepository entries{trans};
-    repositories::UsersRepository users{trans};
-    const auto fail = [&](Error error, std::vector<std::string> details = {}) {
-        trans->rollback();
-        return ConfirmResult{error, {}, std::move(details)};
-    };
+    std::shared_ptr<drogon::orm::DbClient> client = trans;
+    std::optional<ConfirmResult> result;
     try {
-        // The row lock makes a concurrent second confirm wait and then see 'saved'.
-        const auto draft = co_await drafts.find(draft_id, tg_id, /*lock=*/true);
-        if (!draft) co_return fail(Error::NotFound);
-        if (draft->status == DraftStatus::Saved) {
-            auto ids = co_await entries.savedEntryIds(draft->user_id, draft->id);
-            co_return ConfirmResult{Error::None, std::move(ids), {}};
-        }
-        if (draft->status != DraftStatus::Proposed || draft->items.empty()) co_return fail(Error::NotEditable);
-        if (draft->expired) co_return fail(Error::Expired);
-
-        const auto user = co_await users.findByTgId(tg_id);
-        std::vector<domain::DraftItem> ready;
-        for (const auto& item : draft->items) {
-            auto check = domain::checkFields(item.category, item.fields);
-            if (!check.ok()) co_return fail(Error::InvalidFields, check.errors);
-            if (!check.missing.empty()) co_return fail(Error::Incomplete, check.missing);
-            if (item.category == domain::Category::Calendar && !(user && user->timezone)) {
-                co_return fail(Error::TimezoneRequired);
-            }
-            domain::DraftItem saved = item;
-            saved.fields = std::move(check.fields);
-            ready.push_back(std::move(saved));
-        }
-
-        std::vector<std::string> ids;
-        for (auto& item : ready) {
-            const std::optional<std::string> zone = user ? user->timezone : std::nullopt;
-            auto id = co_await entries.insertFromItem(draft->user_id, std::move(item), zone);
-            ids.push_back(std::move(id));
-        }
-        const bool moved = co_await drafts.markSaved(draft->user_id, draft->id);
-        if (!moved) co_return fail(Error::NotEditable);
-        co_return ConfirmResult{Error::None, std::move(ids), {}};
+        auto r = co_await confirmIn(client, std::move(draft_id), tg_id);
+        result = std::move(r);
     } catch (...) {
         trans->rollback();
         throw;
     }
+    client.reset();
+    if (result->error != Error::None) {
+        trans->rollback();
+        co_return std::move(*result);
+    }
+    // NFR-05: "saved" goes back to the bot only once the entries are committed.
+    co_await repositories::commit(std::move(trans));
+    co_return std::move(*result);
+}
+
+drogon::Task<DraftService::ConfirmResult> DraftService::confirmIn(std::shared_ptr<drogon::orm::DbClient> trans,
+                                                                  std::string draft_id, std::int64_t tg_id) {
+    DraftsRepository drafts{trans};
+    EntriesRepository entries{trans};
+    repositories::UsersRepository users{trans};
+    // The row lock makes a concurrent second confirm wait and then see 'saved'.
+    const auto draft = co_await drafts.find(draft_id, tg_id, /*lock=*/true);
+    if (!draft) co_return ConfirmResult{Error::NotFound, {}, {}};
+    if (draft->status == DraftStatus::Saved) {
+        auto ids = co_await entries.savedEntryIds(draft->user_id, draft->id);
+        co_return ConfirmResult{Error::None, std::move(ids), {}};
+    }
+    if (draft->status != DraftStatus::Proposed || draft->items.empty()) co_return ConfirmResult{Error::NotEditable, {}, {}};
+    if (draft->expired) co_return ConfirmResult{Error::Expired, {}, {}};
+
+    const auto user = co_await users.findByTgId(tg_id);
+    std::vector<domain::DraftItem> ready;
+    for (const auto& item : draft->items) {
+        auto check = domain::checkFields(item.category, item.fields);
+        if (!check.ok()) co_return ConfirmResult{Error::InvalidFields, {}, check.errors};
+        if (!check.missing.empty()) co_return ConfirmResult{Error::Incomplete, {}, check.missing};
+        if (item.category == domain::Category::Calendar && !(user && user->timezone)) {
+            co_return ConfirmResult{Error::TimezoneRequired, {}, {}};
+        }
+        domain::DraftItem saved = item;
+        saved.fields = std::move(check.fields);
+        ready.push_back(std::move(saved));
+    }
+
+    std::vector<std::string> ids;
+    for (auto& item : ready) {
+        const std::optional<std::string> zone = user ? user->timezone : std::nullopt;
+        auto id = co_await entries.insertFromItem(draft->user_id, std::move(item), zone);
+        ids.push_back(std::move(id));
+    }
+    const bool moved = co_await drafts.markSaved(draft->user_id, draft->id);
+    if (!moved) co_return ConfirmResult{Error::NotEditable, {}, {}};
+    co_return ConfirmResult{Error::None, std::move(ids), {}};
 }
 
 drogon::Task<DraftService::DraftResult> DraftService::cancel(std::string draft_id, std::int64_t tg_id) {
