@@ -139,6 +139,11 @@ paths:
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
+        - name: tg_id
+          in: query
+          required: true
+          description: Owner of the draft (NFR-08); another user's draft is 404.
+          schema: { type: integer, format: int64 }
       responses:
         "200":
           description: Draft
@@ -151,6 +156,10 @@ paths:
     patch:
       tags: [internal-drafts]
       summary: Edit the category or fields of one proposed entry (FR-07)
+      description: |
+        `fields` is merged into the current fields; a null value removes a field. When `category`
+        changes, only the fields the new category knows are kept, plus the main text
+        (title / description / text). `missing` is recomputed; INVALID_FIELDS (422) lists wrong values.
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
@@ -448,13 +457,13 @@ components:
       description: Missing or invalid credentials
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     NotFound:
-      description: Not found or owned by another user
+      description: "Not found or owned by another user: DRAFT_NOT_FOUND, ITEM_NOT_FOUND, USER_NOT_FOUND"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Conflict:
-      description: Draft is not in a state that allows this action
+      description: "Draft is not in a state that allows this action: DRAFT_NOT_EDITABLE, DRAFT_EXPIRED, DRAFT_INCOMPLETE (required fields missing), TIMEZONE_REQUIRED (calendar entry, user has no timezone)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unprocessable:
-      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE"
+      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE, INVALID_FIELDS (item edit)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     UpstreamFailed:
       description: "SPEECH_NOT_RECOGNIZED or PROCESSING_FAILED (FR-26); nothing is saved"

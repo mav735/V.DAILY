@@ -4,10 +4,12 @@ add_executable(backend_unit_tests
     test_main.cc
     TelegramInitDataTest.cc
     DomainTest.cc
+    EntryFieldsTest.cc
     ../../src/auth/TelegramInitData.cc
     ../../src/domain/Category.cc
     ../../src/domain/DraftStatus.cc
     ../../src/domain/User.cc
+    ../../src/domain/EntryFields.cc
 )
 
 target_include_directories(backend_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../src)

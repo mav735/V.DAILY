@@ -131,3 +131,31 @@ def message(tg_id, text=None, **extra):
         msg["text"] = text
     msg.update(extra)
     return {"message": msg}
+
+
+def start_user(tg_id, timezone=None):
+    """Register a user through the bot API; optionally set the timezone."""
+    resp = internal("POST", "/v1/internal/users/start", {"tg_id": tg_id, "first_name": "Тест"})
+    assert resp.status in (200, 201), resp.body
+    if timezone:
+        resp = internal("PUT", f"/v1/internal/users/{tg_id}/timezone", {"timezone": timezone})
+        assert resp.status == 200, resp.body
+    return resp.json()
+
+
+def seed_draft(tg_id, items, status="proposed", source="text", expired=False):
+    """Insert a draft with items for tg_id the way extraction (I05) will.
+    items: [(category, fields_dict)] or [(category, fields_dict, missing_list)].
+    Returns (draft_id, [item_id, ...])."""
+    expires = "now() - interval '1 minute'" if expired else "now() + interval '24 hours'"
+    draft_id = psql(
+        f"INSERT INTO drafts (user_id, source, status, input_text, expires_at) "
+        f"SELECT id, '{source}', '{status}', 'seed', {expires} FROM users WHERE tg_id = {tg_id} RETURNING id")
+    item_ids = []
+    for pos, item in enumerate(items):
+        category, fields = item[0], json.dumps(item[1], ensure_ascii=False).replace("'", "''")
+        missing = "{" + ",".join(item[2]) + "}" if len(item) > 2 else "{}"
+        item_ids.append(psql(
+            f"INSERT INTO draft_items (draft_id, position, proposed_category, proposed_fields, category, fields, missing) "
+            f"VALUES ('{draft_id}', {pos}, '{category}', '{fields}', '{category}', '{fields}', '{missing}') RETURNING id"))
+    return draft_id, item_ids

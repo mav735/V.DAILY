@@ -1,0 +1,67 @@
+#pragma once
+
+#include <drogon/orm/DbClient.h>
+#include <drogon/utils/coroutine.h>
+#include <json/json.h>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "domain/Category.h"
+#include "domain/Draft.h"
+
+namespace vdaily::services {
+
+// Review of a draft before anything is saved: read, edit one item (FR-07),
+// confirm (FR-08, FR-11, FR-12), cancel (FR-09). Creating drafts from text
+// and voice comes with extraction (I05) and speech recognition (I04).
+class DraftService {
+   public:
+    explicit DraftService(std::shared_ptr<drogon::orm::DbClient> db) : db_(std::move(db)) {}
+
+    enum class Error {
+        None,
+        NotFound,          // no such draft for this user
+        ItemNotFound,      // no such item in the draft
+        NotEditable,       // status does not allow the action
+        Expired,           // undecided for too long
+        Incomplete,        // a required field is still missing (FR-10)
+        TimezoneRequired,  // calendar entry but the user has no timezone (FR-25)
+        InvalidFields,     // wrong field types or values
+    };
+
+    struct DraftResult {
+        Error error{Error::None};
+        std::optional<domain::Draft> draft;
+        std::vector<std::string> details;  // what is wrong, for the error message
+    };
+
+    struct ConfirmResult {
+        Error error{Error::None};
+        std::vector<std::string> entry_ids;  // by item position
+        std::vector<std::string> details;
+    };
+
+    drogon::Task<DraftResult> get(std::string draft_id, std::int64_t tg_id);
+
+    // Changes the category and/or fields of one item. `fields` is merged into
+    // the current ones; a null value removes a field. Moving to another
+    // category keeps only the fields that category knows, and the main text.
+    drogon::Task<DraftResult> patchItem(std::string draft_id, std::string item_id, std::int64_t tg_id,
+                                        std::optional<domain::Category> category, std::optional<Json::Value> fields);
+
+    // Saves every item in one transaction. Confirming a saved draft again
+    // returns the same entry ids and creates nothing (FR-12).
+    drogon::Task<ConfirmResult> confirm(std::string draft_id, std::int64_t tg_id);
+
+    // Drops the draft; nothing is saved. Cancelling twice is not an error.
+    drogon::Task<DraftResult> cancel(std::string draft_id, std::int64_t tg_id);
+
+   private:
+    std::shared_ptr<drogon::orm::DbClient> db_;
+};
+
+}  // namespace vdaily::services
