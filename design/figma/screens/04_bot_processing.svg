@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<title>04 Обработка</title>
+<desc>V.DAILY Telegram-бот · состояние обработки. Trace: US-03, US-06, US-08, NFR-01, NFR-02</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F1F1EB"/>
+<rect x="0" y="0" width="390" height="30" rx="0" fill="#FFFFFF"/>
+<text x="24" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#262A23">9:41</text>
+<text x="363" y="20" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="end" fill="#262A23">●  ▰</text>
+<rect x="0" y="30" width="390" height="62" rx="0" fill="#FFFFFF"/>
+<text x="22" y="68" font-family="Helvetica, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" fill="#3478C8">‹</text>
+<circle cx="65" cy="61" r="19" fill="#46523C"/>
+<text x="65" y="66" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F8F5EC">V</text>
+<text x="94" y="58" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23">V.DAILY</text>
+<text x="94" y="77" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#77796F">бот · в сети</text>
+<line x1="0" y1="92" x2="390" y2="92" stroke="#E5E0D4" stroke-width="1"/>
+<rect x="0" y="776" width="390" height="68" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="776" x2="390" y2="776" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="28" cy="810" r="15" fill="#F0F1EE"/>
+<text x="28" y="815" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle" fill="#3478C8">+</text>
+<rect x="52" y="791" width="274" height="38" rx="19" fill="#F6F6F3" stroke="#E5E0D4" stroke-width="1"/>
+<text x="68" y="815" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#77796F">Сообщение…</text>
+<text x="350" y="816" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="400" text-anchor="middle" fill="#3478C8">●</text>
+<rect x="145" y="108" width="88" height="26" rx="13" fill="#E4E5E0"/>
+<text x="189.0" y="126" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#77796F">сегодня</text>
+<rect x="14" y="154" width="330" height="201" rx="16" fill="#FFFFFF"/>
+<circle cx="18" cy="346" r="4" fill="#FFFFFF"/>
+<text x="32" y="184" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#46523C">Обрабатываю сообщение</text>
+<text x="32" y="211" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#77796F">Это займёт несколько секунд</text>
+<circle cx="47" cy="247" r="11" fill="#46523C"/>
+<text x="47" y="251" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">✓</text>
+<text x="69" y="251" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#262A23">Распознаю голос</text>
+<circle cx="47" cy="290" r="11" fill="#C89243"/>
+<text x="47" y="294" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<text x="69" y="294" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#262A23">Разделяю по разделам</text>
+<rect x="253" y="279" width="64" height="26" rx="13" fill="#F4E7D1"/>
+<text x="285.0" y="297" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#8B6128">сейчас</text>
+<circle cx="47" cy="333" r="11" fill="#E9E7DF"/>
+<text x="47" y="337" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="#77796F">3</text>
+<text x="69" y="337" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#77796F">Подготовлю черновик</text>
+<rect x="14" y="381" width="290" height="66" rx="16" fill="#FFFFFF"/>
+<circle cx="18" cy="438" r="4" fill="#FFFFFF"/>
+<text x="30" y="410" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#77796F">Записи не сохранятся, пока</text>
+<text x="30" y="428" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#77796F">ты не подтвердишь результат.</text>
+</svg>

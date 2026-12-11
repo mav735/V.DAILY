@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<title>05 Проверка четырёх записей</title>
+<desc>V.DAILY Telegram-бот · черновик. Trace: US-04, US-05, US-06, US-08, US-09, US-13, US-15, US-17, US-16</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F1F1EB"/>
+<rect x="0" y="0" width="390" height="30" rx="0" fill="#FFFFFF"/>
+<text x="24" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#262A23">9:41</text>
+<text x="363" y="20" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="end" fill="#262A23">●  ▰</text>
+<rect x="0" y="30" width="390" height="62" rx="0" fill="#FFFFFF"/>
+<text x="22" y="68" font-family="Helvetica, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" fill="#3478C8">‹</text>
+<circle cx="65" cy="61" r="19" fill="#46523C"/>
+<text x="65" y="66" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F8F5EC">V</text>
+<text x="94" y="58" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23">V.DAILY</text>
+<text x="94" y="77" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#77796F">бот · в сети</text>
+<line x1="0" y1="92" x2="390" y2="92" stroke="#E5E0D4" stroke-width="1"/>
+<rect x="0" y="776" width="390" height="68" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="776" x2="390" y2="776" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="28" cy="810" r="15" fill="#F0F1EE"/>
+<text x="28" y="815" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle" fill="#3478C8">+</text>
+<rect x="52" y="791" width="274" height="38" rx="19" fill="#F6F6F3" stroke="#E5E0D4" stroke-width="1"/>
+<text x="68" y="815" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#77796F">Сообщение…</text>
+<text x="350" y="816" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="400" text-anchor="middle" fill="#3478C8">●</text>
+<rect x="145" y="105" width="88" height="26" rx="13" fill="#E4E5E0"/>
+<text x="189.0" y="123" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#77796F">сегодня</text>
+<rect x="12" y="145" width="366" height="411" rx="16" fill="#FFFFFF"/>
+<circle cx="16" cy="547" r="4" fill="#FFFFFF"/>
+<text x="29" y="173" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#46523C">Нашёл 4 записи</text>
+<text x="29" y="194" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#77796F">Проверь перед сохранением</text>
+<rect x="23" y="211" width="344" height="74" rx="13" fill="#F9F7F1" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="48" cy="239" r="15" fill="#E6E9DA"/>
+<text x="48" y="243.2" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#46523C">К</text>
+<text x="73" y="235" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#46523C">Календарь</text>
+<text x="352" y="234" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="end" fill="#77796F">Завтра · 15:00</text>
+<text x="73" y="261" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="start" fill="#262A23">Встреча с Андреем</text>
+<rect x="23" y="292" width="344" height="74" rx="13" fill="#F9F7F1" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="48" cy="320" r="15" fill="#F4E7D1"/>
+<text x="48" y="324.2" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#8B6128">П</text>
+<text x="73" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#8B6128">Питание</text>
+<text x="352" y="315" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="end" fill="#77796F">Обед</text>
+<text x="73" y="342" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="start" fill="#262A23">Борщ · ≈320 ккал*</text>
+<rect x="23" y="373" width="344" height="74" rx="13" fill="#F9F7F1" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="48" cy="401" r="15" fill="#E8EAE5"/>
+<text x="48" y="405.2" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#52604C">З</text>
+<text x="73" y="397" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#52604C">Задача</text>
+<text x="352" y="396" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="end" fill="#77796F">Без срока</text>
+<text x="73" y="423" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="start" fill="#262A23">Оплатить интернет</text>
+<rect x="23" y="454" width="344" height="74" rx="13" fill="#F9F7F1" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="48" cy="482" r="15" fill="#EFE5D7"/>
+<text x="48" y="486.2" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#8B6128">₽</text>
+<text x="73" y="478" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start" fill="#8B6128">Финансы</text>
+<text x="352" y="477" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="end" fill="#77796F">Сегодня</text>
+<text x="73" y="504" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="start" fill="#262A23">Такси · 500 ₽</text>
+<text x="30" y="541" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#77796F">*КБЖУ указаны ориентировочно</text>
+<rect x="15" y="576" width="360" height="48" rx="14" fill="#46523C"/>
+<text x="195" y="606" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle" fill="#FFFFFF">Подтвердить 4 записи</text>
+<rect x="15" y="635" width="174" height="42" rx="13" fill="#FFFDF8" stroke="#E5E0D4" stroke-width="1"/>
+<text x="102" y="662" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#46523C">Исправить</text>
+<rect x="201" y="635" width="174" height="42" rx="13" fill="#FFFDF8" stroke="#E5E0D4" stroke-width="1"/>
+<text x="288" y="662" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#77796F">Отмена</text>
+<text x="195" y="719" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#77796F">Ни одна запись ещё не сохранена</text>
+</svg>

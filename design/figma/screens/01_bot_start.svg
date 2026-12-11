@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<title>01 Старт бота</title>
+<desc>V.DAILY Telegram-бот · первый запуск. Trace: US-01, FR-01</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F1F1EB"/>
+<rect x="0" y="0" width="390" height="30" rx="0" fill="#FFFFFF"/>
+<text x="24" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#262A23">9:41</text>
+<text x="363" y="20" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="end" fill="#262A23">●  ▰</text>
+<rect x="0" y="30" width="390" height="62" rx="0" fill="#FFFFFF"/>
+<text x="22" y="68" font-family="Helvetica, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" fill="#3478C8">‹</text>
+<circle cx="65" cy="61" r="19" fill="#46523C"/>
+<text x="65" y="66" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F8F5EC">V</text>
+<text x="94" y="58" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23">V.DAILY</text>
+<text x="94" y="77" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#77796F">бот · в сети</text>
+<line x1="0" y1="92" x2="390" y2="92" stroke="#E5E0D4" stroke-width="1"/>
+<rect x="0" y="776" width="390" height="68" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="776" x2="390" y2="776" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="28" cy="810" r="15" fill="#F0F1EE"/>
+<text x="28" y="815" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle" fill="#3478C8">+</text>
+<rect x="52" y="791" width="274" height="38" rx="19" fill="#F6F6F3" stroke="#E5E0D4" stroke-width="1"/>
+<text x="68" y="815" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#77796F">Сообщение…</text>
+<text x="350" y="816" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="400" text-anchor="middle" fill="#3478C8">●</text>
+<rect x="145" y="111" width="88" height="26" rx="13" fill="#E4E5E0"/>
+<text x="189.0" y="129" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#77796F">сегодня</text>
+<rect x="14" y="152" width="300" height="225" rx="16" fill="#FFFFFF"/>
+<circle cx="18" cy="368" r="4" fill="#FFFFFF"/>
+<text x="30" y="181" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23">Привет! Я V.DAILY.</text>
+<text x="30" y="203" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23"></text>
+<text x="30" y="220" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#262A23">Говори или пиши о планах,</text>
+<text x="30" y="241" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#262A23">задачах, тратах и еде —</text>
+<text x="30" y="262" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#262A23">я разложу всё по разделам.</text>
+<rect x="28" y="303" width="270" height="48" rx="13" fill="#46523C"/>
+<text x="163" y="333" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle" fill="#FFFFFF">Открыть V.DAILY</text>
+<rect x="14" y="397" width="270" height="91" rx="16" fill="#FFFFFF"/>
+<circle cx="18" cy="479" r="4" fill="#FFFFFF"/>
+<text x="30" y="426" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#262A23">Перед сохранением ты</text>
+<text x="30" y="447" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start" fill="#262A23">проверишь каждую запись.</text>
+<rect x="28" y="452" width="130" height="26" rx="13" fill="#F4E7D1"/>
+<text x="93.0" y="470" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#8B6128">Голос или текст</text>
+<text x="350" y="502" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="600" text-anchor="end" fill="#3478C8">✓✓</text>
+</svg>

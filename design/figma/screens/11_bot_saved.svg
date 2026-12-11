@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<title>11 Сохранено</title>
+<desc>V.DAILY Telegram-бот · подтверждение сохранения. Trace: US-08, US-11, FR-08, FR-11</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F1F1EB"/>
+<rect x="0" y="0" width="390" height="30" rx="0" fill="#FFFFFF"/>
+<text x="24" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#262A23">9:41</text>
+<text x="363" y="20" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="end" fill="#262A23">●  ▰</text>
+<rect x="0" y="30" width="390" height="62" rx="0" fill="#FFFFFF"/>
+<text x="22" y="68" font-family="Helvetica, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" fill="#3478C8">‹</text>
+<circle cx="65" cy="61" r="19" fill="#46523C"/>
+<text x="65" y="66" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F8F5EC">V</text>
+<text x="94" y="58" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#262A23">V.DAILY</text>
+<text x="94" y="77" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#77796F">бот · в сети</text>
+<line x1="0" y1="92" x2="390" y2="92" stroke="#E5E0D4" stroke-width="1"/>
+<rect x="0" y="776" width="390" height="68" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="776" x2="390" y2="776" stroke="#E5E0D4" stroke-width="1"/>
+<circle cx="28" cy="810" r="15" fill="#F0F1EE"/>
+<text x="28" y="815" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle" fill="#3478C8">+</text>
+<rect x="52" y="791" width="274" height="38" rx="19" fill="#F6F6F3" stroke="#E5E0D4" stroke-width="1"/>
+<text x="68" y="815" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#77796F">Сообщение…</text>
+<text x="350" y="816" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="400" text-anchor="middle" fill="#3478C8">●</text>
+<rect x="145" y="105" width="88" height="26" rx="13" fill="#E4E5E0"/>
+<text x="189.0" y="123" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#77796F">сегодня</text>
+<circle cx="195" cy="198" r="35" fill="#E6E9DA"/>
+<text x="195" y="211" font-family="Helvetica, Arial, sans-serif" font-size="33" font-weight="700" text-anchor="middle" fill="#46523C">✓</text>
+<rect x="22" y="250" width="346" height="197" rx="16" fill="#FFFFFF"/>
+<circle cx="26" cy="438" r="4" fill="#FFFFFF"/>
+<text x="195" y="285" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#46523C">Готово! Сохранено 4 записи</text>
+<text x="195" y="312" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" text-anchor="middle" fill="#77796F">Они появятся в V.DAILY</text>
+<line x1="42" y1="331" x2="348" y2="331" stroke="#E5E0D4" stroke-width="1"/>
+<text x="195" y="361" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="500" text-anchor="middle" fill="#77796F">Календарь · Питание · Задачи · Финансы</text>
+<rect x="42" y="381" width="306" height="44" rx="13" fill="#46523C"/>
+<text x="195" y="409" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">Открыть V.DAILY</text>
+<rect x="22" y="463" width="286" height="73" rx="16" fill="#FFFFFF"/>
+<circle cx="26" cy="527" r="4" fill="#FFFFFF"/>
+<text x="39" y="493" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#262A23">Можешь продолжать записывать</text>
+<text x="39" y="511" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#262A23">дела прямо здесь, голосом или текстом.</text>
+<text x="195" y="717" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="middle" fill="#77796F">Сохранение — только после явного подтверждения</text>
+</svg>

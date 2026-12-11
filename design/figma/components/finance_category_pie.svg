@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="210" viewBox="0 0 360 210">
+<title>Расходы по категориям · круговая диаграмма</title>
+<desc>Транспорт 500 ₽ (62,5%), питание 300 ₽ (37,5%), всего 800 ₽.</desc>
+<rect width="360" height="210" rx="18" fill="#FFFDF8" stroke="#E5E0D4"/>
+<text x="20" y="30" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#46523C">Расходы по категориям</text>
+<path d="M 83 106 L 83.00 44.00 A 62 62 0 1 1 39.16 149.84 Z" fill="#46523C" stroke="#FFFDF8" stroke-width="2"/><path d="M 83 106 L 39.16 149.84 A 62 62 0 0 1 83.00 44.00 Z" fill="#C89243" stroke="#FFFDF8" stroke-width="2"/>
+<circle cx="208" cy="80" r="5" fill="#46523C"/>
+<text x="222" y="84" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#262A23">Транспорт</text>
+<text x="340" y="84" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#46523C">500 ₽</text>
+<text x="222" y="103" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#77796F">62,5% расходов</text>
+<line x1="198" y1="119" x2="340" y2="119" stroke="#E5E0D4"/>
+<circle cx="208" cy="145" r="5" fill="#C89243"/>
+<text x="222" y="149" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#262A23">Питание</text>
+<text x="340" y="149" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#46523C">300 ₽</text>
+<text x="222" y="168" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#77796F">37,5% расходов</text>
+<text x="20" y="196" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#77796F">Доли рассчитаны от суммы 800 ₽</text>
+</svg>
