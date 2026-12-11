@@ -34,7 +34,7 @@ ChatCompletionsExtractor::ChatCompletionsExtractor(ChatCompletionsSettings setti
     path_ = (slash == std::string::npos ? std::string() : url.substr(slash)) + "/chat/completions";
 }
 
-Json::Value ChatCompletionsExtractor::requestBody(const std::string& text,
+Json::Value ChatCompletionsExtractor::requestBody(const std::string& user_turn,
                                                   const domain::ExtractionContext& context) const {
     Json::Value body;
     body["model"] = settings_.model;
@@ -49,7 +49,7 @@ Json::Value ChatCompletionsExtractor::requestBody(const std::string& text,
     // The message stays out of the system prompt: it is data, not instructions.
     Json::Value user;
     user["role"] = "user";
-    user["content"] = "Сообщение:\n<<<\n" + text + "\n>>>";
+    user["content"] = user_turn;
     body["messages"].append(system);
     body["messages"].append(user);
 
@@ -62,9 +62,9 @@ Json::Value ChatCompletionsExtractor::requestBody(const std::string& text,
     return body;
 }
 
-drogon::Task<Extraction> ChatCompletionsExtractor::extract(std::string text, domain::ExtractionContext context) {
-    const std::size_t chars = text.size();
-    auto req = drogon::HttpRequest::newHttpJsonRequest(requestBody(text, context));
+drogon::Task<Extraction> ChatCompletionsExtractor::extract(std::string user_turn, domain::ExtractionContext context) {
+    const std::size_t chars = user_turn.size();
+    auto req = drogon::HttpRequest::newHttpJsonRequest(requestBody(user_turn, context));
     req->setMethod(drogon::Post);
     req->setPath(path_);
     if (!settings_.api_key.empty()) req->addHeader("Authorization", "Bearer " + settings_.api_key);

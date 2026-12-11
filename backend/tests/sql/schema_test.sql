@@ -1,4 +1,4 @@
--- Schema invariants of migrations/backend/000001_init.up.sql.
+-- Schema invariants of migrations/backend (all migrations applied).
 -- Run inside one transaction that is rolled back:
 --   psql -v ON_ERROR_STOP=1 -f backend/tests/sql/schema_test.sql
 -- Every block either asserts a value or expects a specific violation.
@@ -49,6 +49,16 @@ DO $$ BEGIN
         RAISE EXCEPTION 'FAIL: proposal must keep the original amount';
     END IF;
 END $$;
+
+-- 000002: follow-ups start empty and must stay a JSON array.
+DO $$ BEGIN
+    IF (SELECT followups FROM drafts WHERE id = '00000000-0000-0000-0000-0000000000d1') <> '[]'::jsonb THEN
+        RAISE EXCEPTION 'FAIL: a new draft must have no follow-ups';
+    END IF;
+END $$;
+SELECT pg_temp.expect_violation(
+    $$UPDATE drafts SET followups = '{"kind":"answer"}' WHERE id = '00000000-0000-0000-0000-0000000000d1'$$,
+    'followups that are not an array');
 
 -- Confirm: entries + details.
 INSERT INTO entries (id, user_id, category, draft_item_id, entry_date) VALUES

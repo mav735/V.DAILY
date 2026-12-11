@@ -42,6 +42,11 @@ class BackendApi {
     virtual Reply setTimezone(std::int64_t tg_id, const std::string& timezone) = 0;
     virtual Reply createTextDraft(std::int64_t tg_id, const std::string& text) = 0;
     virtual Reply createVoiceDraft(std::int64_t tg_id, int duration_sec, const std::string& ogg) = 0;
+    // The review buttons of a draft card (FR-07..FR-09).
+    virtual Reply getDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
+    virtual Reply confirmDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
+    virtual Reply correctDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
+    virtual Reply cancelDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
 };
 
 }  // namespace vdaily::tgbot::backend

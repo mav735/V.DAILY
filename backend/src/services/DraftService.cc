@@ -111,6 +111,19 @@ drogon::Task<DraftService::DraftResult> DraftService::patchItemIn(std::shared_pt
     co_return DraftResult{Error::None, std::move(updated), {}};
 }
 
+drogon::Task<DraftService::DraftResult> DraftService::correct(std::string draft_id, std::int64_t tg_id) {
+    DraftsRepository drafts{db_};
+    auto draft = co_await drafts.find(draft_id, tg_id);
+    if (!draft) co_return DraftResult{Error::NotFound, {}, {}};
+    if (draft->expired) co_return DraftResult{Error::Expired, {}, {}};
+    if (draft->status == DraftStatus::Clarifying) co_return DraftResult{Error::None, std::move(draft), {}};
+    if (draft->status != DraftStatus::Proposed) co_return DraftResult{Error::NotEditable, {}, {}};
+    const bool moved = co_await drafts.markCorrecting(draft->user_id, draft->id);
+    if (!moved) co_return DraftResult{Error::NotEditable, {}, {}};
+    auto updated = co_await drafts.find(draft_id, tg_id);
+    co_return DraftResult{Error::None, std::move(updated), {}};
+}
+
 drogon::Task<DraftService::ConfirmResult> DraftService::confirm(std::string draft_id, std::int64_t tg_id) {
     auto trans = co_await db_->newTransactionCoro();
     std::shared_ptr<drogon::orm::DbClient> client = trans;
@@ -144,7 +157,12 @@ drogon::Task<DraftService::ConfirmResult> DraftService::confirmIn(std::shared_pt
         auto ids = co_await entries.savedEntryIds(draft->user_id, draft->id);
         co_return ConfirmResult{Error::None, std::move(ids), {}};
     }
-    if (draft->status != DraftStatus::Proposed || draft->items.empty()) co_return ConfirmResult{Error::NotEditable, {}, {}};
+    // «Сохранить как есть» after «Исправить»: the entries were complete when proposed.
+    const bool correcting = draft->status == DraftStatus::Clarifying &&
+                            draft->question["field"].asString() == domain::kCorrectionField;
+    if ((draft->status != DraftStatus::Proposed && !correcting) || draft->items.empty()) {
+        co_return ConfirmResult{Error::NotEditable, {}, {}};
+    }
     if (draft->expired) co_return ConfirmResult{Error::Expired, {}, {}};
 
     const auto user = co_await users.findByTgId(tg_id);

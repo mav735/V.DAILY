@@ -97,7 +97,9 @@ class ExtractionTest(unittest.TestCase):
                                              "text": "Встреча в три — это 15:00 или 03:00?"})
 
         # A missing field without the model's wording: the bot words it.
-        resp = vdaily.text_draft(self.tg_id, vdaily.llm_answer(("journal", {"text": None, "related_date": None})))
+        # Another user: this one's next message would answer the question.
+        vdaily.start_user(self.tg_id + 1, "Europe/Moscow")
+        resp = vdaily.text_draft(self.tg_id + 1, vdaily.llm_answer(("journal", {"text": None, "related_date": None})))
         self.assertEqual(resp.json()["question"]["field"], "text")
         self.assertIsNone(resp.json()["question"]["text"])
 

@@ -16,8 +16,12 @@
 namespace vdaily::services {
 
 // Review of a draft before anything is saved: read, edit one item (FR-07),
-// confirm (FR-08, FR-11, FR-12), cancel (FR-09). Drafts are created by
-// IntakeService from text and voice.
+// ask for a correction in words (FR-07), confirm (FR-08, FR-11, FR-12),
+// cancel (FR-09). Drafts are created, and answers applied, by IntakeService.
+//
+//   proposed --correct--> clarifying (question "correction") --answer--> proposed | clarifying
+//   proposed | clarifying("correction") --confirm--> saved
+//   proposed | clarifying --cancel--> cancelled
 class DraftService {
    public:
     explicit DraftService(std::shared_ptr<drogon::orm::DbClient> db) : db_(std::move(db)) {}
@@ -53,8 +57,13 @@ class DraftService {
     drogon::Task<DraftResult> patchItem(std::string draft_id, std::string item_id, std::int64_t tg_id,
                                         std::optional<domain::Category> category, std::optional<Json::Value> fields);
 
+    // «Исправить»: the draft waits for the user's correction in words, which
+    // IntakeService applies (FR-07). Already clarifying: returned as it is.
+    drogon::Task<DraftResult> correct(std::string draft_id, std::int64_t tg_id);
+
     // Saves every item in one transaction. Confirming a saved draft again
-    // returns the same entry ids and creates nothing (FR-12).
+    // returns the same entry ids and creates nothing (FR-12). Allowed while
+    // a correction is awaited: the entries are the ones last shown.
     drogon::Task<ConfirmResult> confirm(std::string draft_id, std::int64_t tg_id);
 
     // Drops the draft; nothing is saved. Cancelling twice is not an error.

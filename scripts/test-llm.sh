@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The real language model through the real backend: backend/tests/llm/eval.py
-# sends ~40 diary phrases as text messages and checks the proposed entries.
+# sends ~50 diary phrases as text messages, some with answers and corrections
+# after them (I11), and checks the proposed entries.
 # Not part of CI (it needs the model); run it after changing the prompt
 # (backend/resources/extract_prompt.txt), the model or its server.
 #

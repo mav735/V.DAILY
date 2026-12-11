@@ -79,4 +79,33 @@ Reply BackendClient::createVoiceDraft(std::int64_t tg_id, int duration_sec, cons
     return send(req, kDraftTimeoutSec);
 }
 
+Reply BackendClient::draftAction(std::int64_t tg_id, const std::string& draft_id, const char* action) {
+    Json::Value body;
+    body["tg_id"] = Json::Int64(tg_id);
+    auto req = drogon::HttpRequest::newHttpJsonRequest(body);
+    req->setMethod(drogon::Post);
+    req->setPath("/v1/internal/drafts/" + draft_id + "/" + action);
+    return send(req, kDefaultTimeoutSec);
+}
+
+Reply BackendClient::getDraft(std::int64_t tg_id, const std::string& draft_id) {
+    auto req = drogon::HttpRequest::newHttpRequest();
+    req->setMethod(drogon::Get);
+    req->setPath("/v1/internal/drafts/" + draft_id);
+    req->setParameter("tg_id", std::to_string(tg_id));
+    return send(req, kDefaultTimeoutSec);
+}
+
+Reply BackendClient::confirmDraft(std::int64_t tg_id, const std::string& draft_id) {
+    return draftAction(tg_id, draft_id, "confirm");
+}
+
+Reply BackendClient::correctDraft(std::int64_t tg_id, const std::string& draft_id) {
+    return draftAction(tg_id, draft_id, "correct");
+}
+
+Reply BackendClient::cancelDraft(std::int64_t tg_id, const std::string& draft_id) {
+    return draftAction(tg_id, draft_id, "cancel");
+}
+
 }  // namespace vdaily::tgbot::backend

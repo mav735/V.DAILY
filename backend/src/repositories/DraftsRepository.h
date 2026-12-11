@@ -11,6 +11,7 @@
 
 #include "domain/Draft.h"
 #include "domain/Extraction.h"
+#include "repositories/UsersRepository.h"
 
 namespace vdaily::repositories {
 
@@ -44,7 +45,33 @@ class DraftsRepository {
     drogon::Task<void> updateItem(std::string user_id, std::string draft_id, std::string item_id,
                                   domain::Category category, Json::Value fields, std::vector<std::string> missing);
 
-    // proposed -> saved. False when the draft was not proposed any more.
+    // The result of a follow-up (FR-07, FR-10) in place of the items, position
+    // by position: an item there keeps its id; extra old items go, extra new
+    // ones are added. proposed_* takes the new values unless `keep_proposals`
+    // (a correction) or the item was edited before, so `edited` keeps telling
+    // what the user changed (M-03). Then status ('clarifying' when `question`
+    // is set, else 'proposed'), question and followups. Several statements:
+    // pass a transaction as `db`.
+    drogon::Task<void> replaceItems(std::string user_id, std::string draft_id, std::vector<domain::ProposedItem> items,
+                                    bool keep_proposals, std::optional<domain::ClarifyingQuestion> question,
+                                    std::vector<domain::Followup> followups);
+
+    // proposed -> clarifying with the correction question («Исправить»).
+    // False when the draft was not proposed.
+    drogon::Task<bool> markCorrecting(std::string user_id, std::string draft_id);
+
+    // The user's latest draft if it is clarifying, unexpired and was touched
+    // in the last `window_minutes`: their next message answers its question
+    // rather than starting a new draft. A newer draft of any status, even a
+    // failed one, ends that.
+    drogon::Task<std::optional<std::string>> openFollowupDraft(std::string user_id, int window_minutes);
+
+    // Local date and time in `timezone` when the draft was created: a
+    // follow-up reads "завтра" from the day of the message.
+    drogon::Task<UsersRepository::LocalClock> createdClock(std::string draft_id, std::string timezone);
+
+    // proposed, or clarifying after «Исправить» -> saved. False when the
+    // draft was neither any more.
     drogon::Task<bool> markSaved(std::string user_id, std::string draft_id);
 
     // proposed | clarifying -> cancelled. False when it was neither.

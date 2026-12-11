@@ -268,4 +268,69 @@ std::optional<ClarifyingQuestion> firstQuestion(const std::vector<ProposedItem>&
     return std::nullopt;
 }
 
+std::string userTurn(std::string_view message, const std::vector<Followup>& followups) {
+    std::string out = "Сообщение:\n<<<\n" + std::string(message) + "\n>>>";
+    for (std::size_t i = 0; i < followups.size(); ++i) {
+        const Followup& f = followups[i];
+        const std::string n = std::to_string(i + 1);
+        if (f.kind == Followup::Kind::Correction) {
+            out += "\n\nИсправление " + n + ":\n<<<\n" + f.answer + "\n>>>";
+        } else {
+            out += "\n\nВопрос " + n + ": " + f.question + "\nОтвет " + n + ":\n<<<\n" + f.answer + "\n>>>";
+        }
+    }
+    return out;
+}
+
+std::string questionForModel(const Json::Value& question, const std::vector<DraftItem>& items) {
+    if (!question.isObject()) return {};
+    const std::string field = question["field"].isString() ? question["field"].asString() : std::string();
+    if (field == kCorrectionField) return {};
+    if (question["text"].isString() && !question["text"].asString().empty()) return question["text"].asString();
+
+    static const std::array<std::pair<const char*, const char*>, 8> kFieldNames{{
+        {"amount_minor", "сумма"}, {"category", "категория траты"}, {"date", "дата"}, {"time", "время"},
+        {"title", "название"}, {"description", "описание"}, {"text", "текст"}, {"due_date", "срок"},
+    }};
+    std::string what = field;
+    for (const auto& [code, name] : kFieldNames) {
+        if (field == code) what = name;
+    }
+    static const std::array<const char*, 5> kEntryNames{"событие", "трата", "еда", "задача", "заметка"};
+    std::string where;
+    const std::string item_id = question["item_id"].isString() ? question["item_id"].asString() : std::string();
+    for (const auto& item : items) {
+        if (item.id != item_id) continue;
+        where = " (запись " + std::to_string(item.position + 1) + ", " +
+                kEntryNames.at(static_cast<std::size_t>(item.category)) + ")";
+    }
+    return "Не хватает: " + what + where + ".";
+}
+
+Json::Value followupsToJson(const std::vector<Followup>& followups) {
+    Json::Value out(Json::arrayValue);
+    for (const auto& f : followups) {
+        Json::Value v;
+        v["kind"] = f.kind == Followup::Kind::Correction ? "correction" : "answer";
+        v["question"] = f.question;
+        v["answer"] = f.answer;
+        out.append(v);
+    }
+    return out;
+}
+
+std::vector<Followup> followupsFromJson(const Json::Value& value) {
+    std::vector<Followup> out;
+    if (!value.isArray()) return out;
+    for (const auto& v : value) {
+        if (!v.isObject()) continue;
+        Followup f;
+        f.kind = v["kind"].asString() == "correction" ? Followup::Kind::Correction : Followup::Kind::Answer;
+        f.question = v["question"].isString() ? v["question"].asString() : std::string();
+        f.answer = v["answer"].isString() ? v["answer"].asString() : std::string();
+        out.push_back(std::move(f));
+    }
+    return out;
+}
+
 }  // namespace vdaily::domain

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "domain/Category.h"
+#include "domain/Draft.h"
 
 namespace vdaily::domain {
 
@@ -92,5 +93,18 @@ ProposedItem proposeItem(const ExtractedItem& item, const std::vector<ExpenseCat
 // The first item that misses a required field or carries a question; nullopt
 // when the draft can go straight to review.
 std::optional<ClarifyingQuestion> firstQuestion(const std::vector<ProposedItem>& items);
+
+// The user turn of a model request: the message between <<< and >>>, then
+// every follow-up in order, each answer between its own brackets. The model
+// returns the whole list of entries again, follow-ups applied.
+std::string userTurn(std::string_view message, const std::vector<Followup>& followups);
+
+// The open question of a clarifying draft in words, for the model: its own
+// wording, or which field of which entry is missing ("" for a correction).
+std::string questionForModel(const Json::Value& question, const std::vector<DraftItem>& items);
+
+// drafts.followups <-> Followup. Unknown kinds read as answers.
+Json::Value followupsToJson(const std::vector<Followup>& followups);
+std::vector<Followup> followupsFromJson(const Json::Value& value);
 
 }  // namespace vdaily::domain

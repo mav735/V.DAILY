@@ -20,18 +20,18 @@ struct ChatCompletionsSettings {
 };
 
 // Entry extraction over POST {base_url}/chat/completions: the system prompt
-// from backend/resources/extract_prompt.txt, the message as the user turn
-// between <<< and >>>, the answer held to domain::responseSchema through
+// from backend/resources/extract_prompt.txt, domain::userTurn() as the user
+// turn, the answer held to domain::responseSchema through
 // response_format json_schema. Works with any OpenAI-compatible server
 // (basalt, vLLM, llama.cpp, OpenAI, OpenRouter). Logs sizes and timings,
 // never the text.
 class ChatCompletionsExtractor final : public EntryExtractor {
    public:
     ChatCompletionsExtractor(ChatCompletionsSettings settings, std::string_view prompt_template);
-    drogon::Task<Extraction> extract(std::string text, domain::ExtractionContext context) override;
+    drogon::Task<Extraction> extract(std::string user_turn, domain::ExtractionContext context) override;
 
     // The request body, without sending it. For tests.
-    Json::Value requestBody(const std::string& text, const domain::ExtractionContext& context) const;
+    Json::Value requestBody(const std::string& user_turn, const domain::ExtractionContext& context) const;
 
    private:
     ChatCompletionsSettings settings_;

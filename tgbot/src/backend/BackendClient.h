@@ -18,9 +18,15 @@ class BackendClient : public BackendApi {
     Reply setTimezone(std::int64_t tg_id, const std::string& timezone) override;
     Reply createTextDraft(std::int64_t tg_id, const std::string& text) override;
     Reply createVoiceDraft(std::int64_t tg_id, int duration_sec, const std::string& ogg) override;
+    Reply getDraft(std::int64_t tg_id, const std::string& draft_id) override;
+    Reply confirmDraft(std::int64_t tg_id, const std::string& draft_id) override;
+    Reply correctDraft(std::int64_t tg_id, const std::string& draft_id) override;
+    Reply cancelDraft(std::int64_t tg_id, const std::string& draft_id) override;
 
    private:
     Reply send(const drogon::HttpRequestPtr& req, double timeout_sec);
+    // POST /v1/internal/drafts/{id}/{action} with {"tg_id"}.
+    Reply draftAction(std::int64_t tg_id, const std::string& draft_id, const char* action);
 
     drogon::HttpClientPtr client_;
     std::string secret_;

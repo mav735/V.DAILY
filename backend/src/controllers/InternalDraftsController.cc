@@ -106,6 +106,13 @@ drogon::HttpResponsePtr intakeError(const services::IntakeService::Result& resul
         case E::ExtractionFailed:
             resp = utils::makeError(drogon::k502BadGateway, "EXTRACTION_FAILED", "Entry extraction is unavailable.");
             break;
+        case E::DraftNotFound: return errorResponse(Error::NotFound, {});
+        case E::NotAwaitingAnswer:
+            return utils::makeError(drogon::k409Conflict, "DRAFT_NOT_EDITABLE", "The draft is not awaiting an answer.");
+        case E::DraftExpired: return errorResponse(Error::Expired, {});
+        case E::TooManyFollowups:
+            return utils::makeError(drogon::k422UnprocessableEntity, "TOO_MANY_FOLLOWUPS",
+                                    "Too many answers to one draft; cancel it and send the message again.");
         case E::None: return nullptr;
     }
     // A voice message that was heard: show the user what, so a misheard word
@@ -120,9 +127,13 @@ drogon::HttpResponsePtr intakeError(const services::IntakeService::Result& resul
     return resp;
 }
 
-drogon::HttpResponsePtr createdDraft(const domain::Draft& draft) {
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(utils::toJson(draft));
-    resp->setStatusCode(drogon::k201Created);
+// 201 with a new draft, 200 with the draft a follow-up changed. For voice,
+// "transcript" is what was heard in this message, also for a follow-up.
+drogon::HttpResponsePtr draftResponse(const services::IntakeService::Result& result) {
+    Json::Value body = utils::toJson(*result.draft);
+    if (!result.transcript.empty()) body["transcript"] = result.transcript;
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(std::move(body));
+    resp->setStatusCode(result.followup ? drogon::k200OK : drogon::k201Created);
     return resp;
 }
 
@@ -164,7 +175,7 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromText(d
     auto intake = intakeService();
     const auto result = co_await intake.fromText(std::move(admission.user_id), *tg_id, text);
     if (result.error != services::IntakeService::Error::None) co_return intakeError(result);
-    co_return createdDraft(*result.draft);
+    co_return draftResponse(result);
 }
 
 // FR-03: multipart tg_id, duration_sec, file (OGG/Opus from Telegram).
@@ -187,7 +198,7 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::createFromVoice(
     auto intake = intakeService();
     const auto result = co_await intake.fromVoice(std::move(admission.user_id), *tg_id, std::move(audio));
     if (result.error != services::IntakeService::Error::None) co_return intakeError(result);
-    co_return createdDraft(*result.draft);
+    co_return draftResponse(result);
 }
 
 
@@ -229,8 +240,36 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::patchItem(drogon
     co_return drogon::HttpResponse::newHttpJsonResponse(utils::toJson(*result.draft));
 }
 
-drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::clarify(drogon::HttpRequestPtr, std::string) const {
-    co_return utils::notImplemented();
+// FR-10, FR-27: the answer has the same limit as a message and costs one
+// extraction, so it is admitted like one.
+drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::clarify(drogon::HttpRequestPtr req, std::string id) const {
+    std::optional<Json::Value> body;
+    const auto tg_id = bodyTgId(req, body);
+    if (!tg_id) co_return badRequest("JSON body with tg_id required.");
+    if (!(*body)["answer"].isString()) co_return badRequest("answer must be a string.");
+    const std::string answer = (*body)["answer"].asString();
+    if (!utils::isUuid(id)) co_return errorResponse(Error::NotFound, {});
+
+    auto admission = co_await admitDraft(*tg_id);
+    if (admission.rejected) co_return admission.rejected;
+    if (auto error = messageLimitError(domain::checkMessage(answer))) co_return error;
+
+    auto intake = intakeService();
+    const auto result = co_await intake.answer(std::move(id), *tg_id, answer);
+    if (result.error != services::IntakeService::Error::None) co_return intakeError(result);
+    co_return draftResponse(result);
+}
+
+drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::correct(drogon::HttpRequestPtr req, std::string id) const {
+    std::optional<Json::Value> body;
+    const auto tg_id = bodyTgId(req, body);
+    if (!tg_id) co_return badRequest("JSON body with tg_id required.");
+    if (!utils::isUuid(id)) co_return errorResponse(Error::NotFound, {});
+
+    auto service = draftService();
+    const auto result = co_await service.correct(std::move(id), *tg_id);
+    if (result.error != Error::None) co_return errorResponse(result.error, result.details);
+    co_return drogon::HttpResponse::newHttpJsonResponse(utils::toJson(*result.draft));
 }
 
 drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::confirm(drogon::HttpRequestPtr req, std::string id) const {
@@ -243,12 +282,16 @@ drogon::Task<drogon::HttpResponsePtr> InternalDraftsController::confirm(drogon::
     const std::string draft_id = id;
     const auto result = co_await service.confirm(std::move(id), *tg_id);
     if (result.error != Error::None) co_return errorResponse(result.error, result.details);
+    // What was saved, so the bot can say it without another request.
+    std::string saved_id = draft_id;
+    const auto saved = co_await service.get(std::move(saved_id), *tg_id);
 
     Json::Value out;
     out["draft_id"] = draft_id;
     out["status"] = "saved";
     out["entry_ids"] = Json::Value(Json::arrayValue);
     for (const auto& e : result.entry_ids) out["entry_ids"].append(e);
+    out["items"] = saved.draft ? utils::toJson(*saved.draft)["items"] : Json::Value(Json::arrayValue);
     co_return drogon::HttpResponse::newHttpJsonResponse(std::move(out));
 }
 

@@ -25,8 +25,9 @@ struct Extraction {
 class EntryExtractor {
    public:
     virtual ~EntryExtractor() = default;
-    // `text` is the user's message or voice transcript, never logged.
-    virtual drogon::Task<Extraction> extract(std::string text, domain::ExtractionContext context) = 0;
+    // `user_turn` is domain::userTurn(): the message or voice transcript and
+    // any follow-ups. User text, never logged.
+    virtual drogon::Task<Extraction> extract(std::string user_turn, domain::ExtractionContext context) = 0;
 };
 
 // The process-wide extractor: the OpenAI-compatible API at AppConfig::llm_url.

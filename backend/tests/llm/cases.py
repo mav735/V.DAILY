@@ -7,9 +7,14 @@ not age. Each case:
   expect   {"<category>.<field>": value or predicate} on the first item of
            that category, entry field names as the API returns them
            (amount_minor in kopecks, category = expense category code)
-  status   "proposed" or "clarifying" when it matters
+  status   "proposed", "clarifying" or "cancelled" when it matters
+  then     follow-ups after the first answer (I11), each ("answer", text),
+           ("answer_if_asked", text): only when the draft asks something, or
+           ("correct", text): «Исправить», then the text; the draft after
+           the last one is checked
 The first 22 were used to tune backend/resources/extract_prompt.txt; the
-rest were written after it and never used to tune it.
+held-out ones were written after it and never used to tune it; neither
+were the follow-ups.
 """
 
 import datetime as dt
@@ -157,4 +162,33 @@ def cases(d):
         {"text": "Потратил на такси", "cats": ["finance"], "status": "clarifying",
          "expect": {"finance.amount_minor": absent, "finance.category": "transport"}},
     ]
-    return tuned, held_out
+    followups = [
+        # FR-10: the answer fills the question; "не помню" invents nothing.
+        {"text": "Потратил на такси", "then": [("answer", "350")], "cats": ["finance"], "status": "proposed",
+         "expect": {"finance.amount_minor": 35000, "finance.category": "transport"}},
+        {"text": "Потратил на такси", "then": [("answer", "триста рублей")], "cats": ["finance"],
+         "expect": {"finance.amount_minor": 30000}},
+        {"text": "Потратил на такси", "then": [("answer", "не помню")], "cats": ["finance"], "status": "clarifying",
+         "expect": {"finance.amount_minor": absent}},
+        {"text": "Встреча с Олегом в пятницу в три", "then": [("answer_if_asked", "дня")], "cats": ["calendar"],
+         "expect": {"calendar.time": "15:00", "calendar.date": one_of(d.next("fri"), d.after(d.next("fri"), 7))}},
+        # FR-07: a correction in words changes only what it names.
+        {"text": "Купил продукты в Пятёрочке на 1200", "then": [("correct", "не 1200, а 1250")],
+         "cats": ["finance"], "status": "proposed",
+         "expect": {"finance.amount_minor": 125000, "finance.category": "groceries"}},
+        {"text": "Завтра в 15:00 встреча с Андреем", "then": [("correct", "перенеси на 16:00")], "cats": ["calendar"],
+         "expect": {"calendar.date": d.iso(1), "calendar.time": "16:00", "calendar.title": has("андре")}},
+        {"text": "Завтра встреча с Андреем", "then": [("correct", "в 15:00, и напомни за час")], "cats": ["calendar"],
+         "expect": {"calendar.date": d.iso(1), "calendar.time": "15:00", "calendar.remind_before_minutes": 60}},
+        {"text": "На обед борщ, потратил 400 на такси", "then": [("correct", "убери такси")], "cats": ["food"],
+         "expect": {"food.description": has("борщ")}},
+        {"text": "Хочу выучить испанский", "then": [("correct", "это задача, а не заметка")], "cats": ["task"],
+         "expect": {"task.text": has("испанск")}},
+        {"text": "Потратил 500 на такси", "then": [("correct", "и ещё 300 на кофе")],
+         "cats": lambda c: c.count("finance") == 2 and set(c) <= {"finance", "food"},
+         "expect": {"finance.amount_minor": 50000}},
+        {"text": "Обед: салат и суп", "then": [("correct", "это был ужин")], "cats": ["food"],
+         "expect": {"food.meal_type": "dinner", "food.description": has("салат", "суп")}},
+        {"text": "Заплатил за интернет 700", "then": [("correct", "убери всё")], "status": "cancelled"},
+    ]
+    return tuned, held_out, followups

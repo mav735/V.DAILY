@@ -1,10 +1,12 @@
 """The tgbot end to end: fake Telegram -> tgbot -> backend -> PostgreSQL.
-FR-01 start, FR-20 Mini App button, FR-25 timezone, FR-02/FR-03 input."""
+FR-01 start, FR-20 Mini App button, FR-25 timezone, FR-02/FR-03 input,
+FR-06..FR-10 the draft card and its buttons."""
 
 import time
 import unittest
 
 import vdaily
+from test_extraction import today
 
 
 def setUpModule():
@@ -20,6 +22,19 @@ def setUpModule():
 
 def by_method(calls, method):
     return [c["params"] for c in calls if c["method"] == method]
+
+
+def callback(tg_id, data, message_id=55, cb_id="cb"):
+    return {"callback_query": {"id": cb_id, "data": data, "from": {"id": tg_id},
+                               "message": {"message_id": message_id, "chat": {"id": tg_id, "type": "private"}}}}
+
+
+def buttons(params):
+    return [b["callback_data"] for row in params.get("reply_markup", {}).get("inline_keyboard", []) for b in row]
+
+
+def entries_of(tg_id):
+    return vdaily.psql(f"SELECT count(*) FROM entries e JOIN users u ON u.id = e.user_id WHERE u.tg_id = {tg_id}")
 
 
 def progress_id(calls):
@@ -92,6 +107,91 @@ class BotTest(unittest.TestCase):
         # fake_stt.py answers its default phrase for the fake download.
         self.assertTrue(edits[0]["text"].startswith("Распознал: «Тестовое голосовое сообщение.»"))
         self.assertIn("• Дневник: Тестовое голосовое сообщение.", edits[0]["text"])
+
+    def card(self, tg_id, text):
+        """Send `text`, return the card the bot put in place of the progress note."""
+        self.tg.push(vdaily.message(tg_id, text))
+        card = by_method(self.tg.wait_calls(2), "editMessageText")[0]
+        return card, card["text"], buttons(card)
+
+    def test_fr08_save_button_stores_the_entries(self):
+        tg_id = 710011
+        _, text, data = self.card(tg_id, vdaily.llm_answer(
+            ("finance", {"amount_rub": 500, "expense_category": "transport", "date": today(), "description": "Такси"})))
+        self.assertIn("• Финансы: 500 ₽ Такси", text)
+        self.assertEqual([d[:4] for d in data], ["d:s:", "d:e:", "d:c:"])
+        self.assertEqual(entries_of(tg_id), "0")  # nothing before the tap (FR-08)
+
+        self.tg.push(callback(tg_id, data[0]))
+        calls = self.tg.wait_calls(2)
+        self.assertEqual(by_method(calls, "answerCallbackQuery")[0]["text"], "Сохранено")
+        edit = by_method(calls, "editMessageText")[0]
+        self.assertEqual(edit["message_id"], 55)
+        self.assertTrue(edit["text"].startswith("Сохранил:\n• Финансы: 500 ₽ Такси"), edit["text"])
+        self.assertEqual(entries_of(tg_id), "1")
+
+        # FR-12: a second tap saves nothing new.
+        self.tg.push(callback(tg_id, data[0], cb_id="cb2"))
+        self.tg.wait_calls(2)
+        self.assertEqual(entries_of(tg_id), "1")
+
+    def test_fr07_edit_button_then_a_correction(self):
+        tg_id = 710012
+        _, _, data = self.card(tg_id, vdaily.llm_answer(
+            ("finance", {"amount_rub": 550, "expense_category": "transport", "date": today(), "description": "Такси"})))
+        self.tg.push(callback(tg_id, data[1]))
+        edit = by_method(self.tg.wait_calls(2), "editMessageText")[0]
+        self.assertIn("что поправить", edit["text"])
+        self.assertEqual([d[:4] for d in buttons(edit)], ["d:s:", "d:c:"])
+
+        _, text, new_data = self.card(tg_id, vdaily.llm_answer(
+            ("finance", {"amount_rub": 500, "expense_category": "transport", "date": today(), "description": "Такси"})))
+        self.assertTrue(text.startswith("Обновил записи:\n• Финансы: 500 ₽ Такси"), text)
+        self.assertEqual(new_data, data)  # the same draft
+        self.tg.push(callback(tg_id, new_data[0]))
+        self.tg.wait_calls(2)
+        self.assertEqual(vdaily.psql(f"SELECT x.amount_minor FROM expenses x JOIN entries e ON e.id = x.entry_id "
+                                     f"JOIN users u ON u.id = e.user_id WHERE u.tg_id = {tg_id}"), "50000")
+
+    def test_fr10_question_then_answer(self):
+        tg_id = 710013
+        _, text, data = self.card(tg_id, vdaily.llm_answer(
+            ("finance", {"amount_rub": None, "expense_category": "transport", "date": today(), "description": "Такси"},
+             "Сколько стоило такси?")))
+        self.assertTrue(text.endswith("\n\nСколько стоило такси?"), text)
+        self.assertEqual([d[:4] for d in data], ["d:c:"])  # only cancel until answered
+
+        _, text, data = self.card(tg_id, vdaily.llm_answer(
+            ("finance", {"amount_rub": 300, "expense_category": "transport", "date": today(), "description": "Такси"})))
+        self.assertIn("• Финансы: 300 ₽ Такси", text)
+        self.assertEqual([d[:4] for d in data], ["d:s:", "d:e:", "d:c:"])
+
+    def test_fr09_cancel_button(self):
+        tg_id = 710014
+        _, _, data = self.card(tg_id, "Хороший день")
+        self.tg.push(callback(tg_id, data[2]))
+        edit = by_method(self.tg.wait_calls(2), "editMessageText")[0]
+        self.assertEqual(edit["text"], "Отменил — ничего не сохранил.")
+        self.assertNotIn("reply_markup", edit)
+        self.assertEqual(vdaily.psql(f"SELECT d.status FROM drafts d JOIN users u ON u.id = d.user_id "
+                                     f"WHERE u.tg_id = {tg_id}"), "cancelled")
+
+    def test_fr25_an_event_asks_the_zone_and_saves_on_that_tap(self):
+        tg_id = 710015  # never chose a zone
+        _, _, data = self.card(tg_id, vdaily.llm_answer(
+            ("calendar", {"title": "Встреча", "date": "2027-01-15", "time": "15:00", "description": None,
+                          "remind_before_minutes": None})))
+        self.tg.push(callback(tg_id, data[0]))
+        sent = by_method(self.tg.wait_calls(2), "sendMessage")[0]
+        self.assertIn("часовой пояс", sent["text"])
+        zones = buttons(sent)
+        self.assertTrue(all(z.startswith("z:") and len(z) <= 64 for z in zones), zones)
+
+        self.tg.push(callback(tg_id, zones[0], message_id=56))
+        edit = by_method(self.tg.wait_calls(2), "editMessageText")[0]
+        self.assertEqual(edit["message_id"], 56)
+        self.assertIn("Сохранил:\n• Календарь: Встреча, 15.01.2027 15:00", edit["text"])
+        self.assertEqual(entries_of(tg_id), "1")
 
     def test_photo_gets_a_hint(self):
         self.tg.push(vdaily.message(710005, photo=[{"file_id": "P1"}]))

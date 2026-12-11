@@ -18,8 +18,11 @@ struct Settings {
 };
 
 // The dialog: /start (FR-01), Mini App button (FR-20), timezone choice
-// (FR-25), text (FR-02) and voice (FR-03) messages handed to the backend.
-// Holds no state between updates; everything durable lives in the backend.
+// (FR-25), text (FR-02) and voice (FR-03) messages handed to the backend,
+// and the card of proposed entries with «Сохранить», «Исправить» and
+// «Отменить» (FR-06..FR-09). Holds no state between updates: which draft a
+// button means is in its callback data, and whether a message answers an
+// open question the backend decides (FR-07, FR-10).
 class Bot {
    public:
     Bot(telegram::TelegramApi& tg, backend::BackendApi& backend, Settings settings);
@@ -31,8 +34,17 @@ class Bot {
    private:
     void onStart(const telegram::Update& u);
     void onHelp(const telegram::Update& u);
-    void askTimezone(std::int64_t chat_id);
+    // `draft_id` set: the zone is asked to save that draft, which is saved
+    // right after the tap.
+    void askTimezone(std::int64_t chat_id, const std::string& draft_id = {});
     void onCallback(const telegram::Update& u);
+    void onTimezoneButton(const telegram::Update& u, const std::string& zone, const std::string& draft_id);
+    void onDraftButton(const telegram::Update& u, const std::string& action, const std::string& draft_id);
+    // A button that no longer fits the draft (decided elsewhere, stale card):
+    // the card is redrawn as the draft is now.
+    void refreshCard(const telegram::Update& u, const std::string& draft_id);
+    // Confirms `draft_id`; false when the backend said no (the reply is in `out`).
+    bool saveDraft(const telegram::Update& u, const std::string& draft_id, backend::Reply& out);
     void onText(const telegram::Update& u);
     void onVoice(const telegram::Update& u);
     // Shows "processing", runs `create` and replaces the note with the result.
@@ -43,15 +55,33 @@ class Bot {
     backend::Reply withUser(const telegram::Update& u, const std::function<backend::Reply()>& call);
     backend::Profile profileOf(const telegram::Update& u) const;
     telegram::Keyboard appKeyboard() const;
-    telegram::Keyboard timezoneKeyboard() const;
+    telegram::Keyboard timezoneKeyboard(const std::string& draft_id = {}) const;
 
     telegram::TelegramApi& tg_;
     backend::BackendApi& backend_;
     Settings settings_;
 };
 
-// The user-facing text for an answer of POST /v1/internal/drafts[/voice].
-std::string describeDraftReply(const backend::Reply& reply);
+// A message to show: text and its inline buttons.
+struct Answer {
+    std::string text;
+    telegram::Keyboard keyboard;
+};
+
+// The answer to POST /v1/internal/drafts[/voice]: the draft card, or the
+// error in words. A 200 is a follow-up that changed an open draft.
+Answer describeDraftReply(const backend::Reply& reply);
+
+// The card of a draft (the backend's Draft JSON): its entries, the open
+// question and the buttons its status allows. `updated` after a follow-up.
+Answer draftCard(const Json::Value& draft, bool updated = false);
+
+// "Сохранил: …" with the items of a confirm answer.
+std::string savedText(const Json::Value& items);
+
+// Callback data of a draft button: "d:<action>:<draft id>", within
+// Telegram's 64 bytes. Actions: s (save), e (edit), c (cancel).
+std::string draftButtonData(char action, const std::string& draft_id);
 
 // "500 ₽", "499,90 ₽" from kopecks.
 std::string formatRubles(std::int64_t amount_minor);

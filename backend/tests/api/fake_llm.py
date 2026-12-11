@@ -1,7 +1,8 @@
 """Fake language model for scripts/test-api.sh: the OpenAI chat completions API
 the backend calls (scripts/test-llm.sh checks the real model).
 
-The user's message (between <<< and >>> in the user turn) steers the answer:
+The user's latest words steer the answer: the message, or after follow-ups
+the last answer or correction (the last <<< ... >>> block of the user turn):
   LLM:JSON <answer>  -> <answer> as the message content, verbatim
   LLM:NONE           -> {"items": []}
   LLM:FAIL -> 500    LLM:SLOW -> answers after 5 s
@@ -23,7 +24,8 @@ last = {}
 
 def message_of(body):
     user = next((m["content"] for m in body.get("messages", []) if m.get("role") == "user"), "")
-    start, end = user.find("<<<\n"), user.rfind("\n>>>")
+    end = user.rfind("\n>>>")
+    start = user.rfind("<<<\n", 0, end)
     return user[start + 4:end] if start >= 0 and end > start else user
 
 
