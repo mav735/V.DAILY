@@ -170,7 +170,7 @@ std::string renderPrompt(std::string_view tmpl, const ExtractionContext& ctx) {
 
 Json::Value responseSchema(const std::vector<ExpenseCategory>& expense_categories) {
     const Json::Value date = patterned("^20[0-9]{2}-[01][0-9]-[0-3][0-9]$");
-    const Json::Value time = patterned("^[0-2][0-9]:[0-5][0-9]$");
+    const Json::Value time = patterned("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$");
     const Json::Value text = nullable("string");
     const Json::Value number = nullable("number");
 
