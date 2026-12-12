@@ -1,0 +1,12 @@
+{
+  "listeners": [],
+  "app": {
+    "threads_num": 1,
+    "enable_session": false,
+    "log": {
+      "log_level": "INFO"
+    },
+    "use_gzip": false,
+    "use_brotli": false
+  }
+}

@@ -1,0 +1,114 @@
+# Checks every pull request and every push to main. All jobs run in docker,
+# the same way as locally (README, "Тесты"). The Drogon toolchain layer is
+# cached in the GitHub Actions cache, so only the first run compiles Drogon.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-unit:
+    name: Backend unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/backend-unit.Dockerfile
+          tags: vdaily-backend-unit
+          load: true
+          cache-from: type=gha,scope=backend-unit
+          cache-to: type=gha,mode=max,scope=backend-unit
+      - name: Test
+        run: docker run --rm vdaily-backend-unit
+
+  tgbot-unit:
+    name: Bot unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/tgbot-unit.Dockerfile
+          tags: vdaily-tgbot-unit
+          load: true
+          cache-from: type=gha,scope=tgbot-unit
+          cache-to: type=gha,mode=max,scope=tgbot-unit
+      - name: Test
+        run: docker run --rm vdaily-tgbot-unit
+
+  migrations:
+    name: Migrations up/down/up and schema invariants
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/test-migrations.sh
+
+  api:
+    name: API and bot tests on the compose stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/backend.Dockerfile
+          tags: vdaily-backend:local
+          load: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Build bot image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/tgbot.Dockerfile
+          tags: vdaily-tgbot:local
+          load: true
+          cache-from: type=gha,scope=tgbot
+          cache-to: type=gha,mode=max,scope=tgbot
+      - name: Test
+        run: scripts/test-api.sh
+        env:
+          VDAILY_NO_BUILD: "1"
+
+  stt:
+    name: Speech recognition service with the real model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build STT image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dockerfiles/stt.Dockerfile
+          tags: vdaily-stt:local
+          load: true
+          cache-from: type=gha,scope=stt
+          cache-to: type=gha,mode=max,scope=stt
+      - name: Test
+        run: scripts/test-stt.sh
+        env:
+          VDAILY_NO_BUILD: "1"

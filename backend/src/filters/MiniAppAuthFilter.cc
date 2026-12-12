@@ -6,6 +6,7 @@
 #include "auth/TelegramInitData.h"
 #include "config/AppConfig.h"
 #include "utils/ErrorResponse.h"
+#include "utils/Limits.h"
 
 namespace vdaily::filters {
 
@@ -20,8 +21,11 @@ void MiniAppAuthFilter::doFilter(const drogon::HttpRequestPtr& req,
     }
 
     constexpr std::string_view kScheme = "tma ";
+    // Real initData is well under 1 KB; a huge header is not worth an HMAC.
+    constexpr std::size_t kMaxHeader = 8 * 1024;
     const std::string& header = req->getHeader("Authorization");
-    if (header.size() <= kScheme.size() || std::string_view(header).substr(0, kScheme.size()) != kScheme) {
+    if (header.size() <= kScheme.size() || header.size() > kMaxHeader ||
+        std::string_view(header).substr(0, kScheme.size()) != kScheme) {
         fcb(utils::makeError(drogon::k401Unauthorized, "UNAUTHORIZED",
                              "Authorization: tma <initData> header required."));
         return;
@@ -40,6 +44,10 @@ void MiniAppAuthFilter::doFilter(const drogon::HttpRequestPtr& req,
         return;
     }
 
+    if (!utils::miniAppLimiter().allow(result.user->id)) {
+        fcb(utils::makeError(drogon::k429TooManyRequests, "RATE_LIMITED", "Too many requests, wait a minute."));
+        return;
+    }
     req->attributes()->insert(kTelegramIdAttr, result.user->id);
     fccb();
 }

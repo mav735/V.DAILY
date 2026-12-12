@@ -13,7 +13,8 @@ namespace vdaily::controllers {
 class InternalDraftsController : public drogon::HttpController<InternalDraftsController> {
    public:
     METHOD_LIST_BEGIN
-    // FR-02, FR-04, FR-05, FR-06, FR-10, FR-27: text -> proposed entries.
+    // FR-02, FR-04, FR-05, FR-06, FR-10, FR-27: text -> proposed entries, or
+    // the answer to the user's open draft (FR-07, FR-10).
     ADD_METHOD_TO(InternalDraftsController::createFromText, "/v1/internal/drafts", drogon::Post,
                   "vdaily::filters::InternalAuthFilter");
     // FR-03, FR-26, FR-27: voice file -> transcript -> same pipeline as text.
@@ -26,6 +27,9 @@ class InternalDraftsController : public drogon::HttpController<InternalDraftsCon
                   drogon::Patch, "vdaily::filters::InternalAuthFilter");
     // FR-10: answer to a clarification question (missing amount, timezone...).
     ADD_METHOD_TO(InternalDraftsController::clarify, "/v1/internal/drafts/{id}/clarify",
+                  drogon::Post, "vdaily::filters::InternalAuthFilter");
+    // FR-07: «Исправить» - the next message is a correction in words.
+    ADD_METHOD_TO(InternalDraftsController::correct, "/v1/internal/drafts/{id}/correct",
                   drogon::Post, "vdaily::filters::InternalAuthFilter");
     // FR-08, FR-11, FR-12: save every entry of the draft, idempotently.
     ADD_METHOD_TO(InternalDraftsController::confirm, "/v1/internal/drafts/{id}/confirm",
@@ -41,6 +45,7 @@ class InternalDraftsController : public drogon::HttpController<InternalDraftsCon
     drogon::Task<drogon::HttpResponsePtr> patchItem(drogon::HttpRequestPtr req, std::string id,
                                                     std::string item_id) const;
     drogon::Task<drogon::HttpResponsePtr> clarify(drogon::HttpRequestPtr req, std::string id) const;
+    drogon::Task<drogon::HttpResponsePtr> correct(drogon::HttpRequestPtr req, std::string id) const;
     drogon::Task<drogon::HttpResponsePtr> confirm(drogon::HttpRequestPtr req, std::string id) const;
     drogon::Task<drogon::HttpResponsePtr> cancel(drogon::HttpRequestPtr req, std::string id) const;
 };

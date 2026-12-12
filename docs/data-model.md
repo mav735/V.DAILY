@@ -20,7 +20,7 @@ erDiagram
     users ||--o{ analytics_events : ""
 
     users { uuid id PK; bigint tg_id UK; text timezone "IANA, null = спросить" }
-    drafts { uuid id PK; text source "text|voice"; text status; text input_text "<= 1000"; jsonb question; timestamptz expires_at }
+    drafts { uuid id PK; text source "text|voice"; text status; text input_text "<= 1000"; jsonb question; jsonb followups; timestamptz expires_at }
     draft_items { uuid id PK; smallint position; text proposed_category; jsonb proposed_fields; text category; jsonb fields; text_arr missing; bool edited "generated" }
     entries { uuid id PK; text category; uuid draft_item_id UK; date entry_date }
     calendar_events { uuid entry_id PK; text title; time event_time; text timezone }
@@ -34,7 +34,7 @@ erDiagram
 
 ## Решения
 
-**Черновик отдельно от записей.** Сообщение превращается в `drafts` + `draft_items`; в `entries` ничего не попадает до подтверждения (FR-08). Отмена (FR-09) меняет только статус черновика. Неподтверждённый черновик истекает через 24 часа (`expires_at`).
+**Черновик отдельно от записей.** Сообщение превращается в `drafts` + `draft_items`; в `entries` ничего не попадает до подтверждения (FR-08). Отмена (FR-09) меняет только статус черновика. Неподтверждённый черновик истекает через 24 часа (`expires_at`), ещё через час фоновая задача backend удаляет его вместе с текстом.
 
 **Предложение и правка хранятся рядом.** У `draft_items` две пары колонок: `proposed_category/proposed_fields` — что предложила система, `category/fields` — что сейчас после правок пользователя (FR-07). Колонка `edited` вычисляется самой БД, из неё напрямую считается M-03.
 
@@ -49,6 +49,8 @@ erDiagram
 **Деньги (FR-15, A-05).** Сумма в копейках `BIGINT > 0`, валюта только `RUB`. Категория расхода обязательна и берётся из справочника `expense_categories`; список — заготовка, пока открыт вопрос D-05.
 
 **КБЖУ (FR-18, D-03).** Четыре значения либо все есть, либо все пусты (`meals_nutrition_all_or_none`); `portion_assumed` отмечает, что порция оценочная.
+
+**Ответы и правки (FR-07, FR-10, миграция 000002).** `drafts.followups` — массив ответов на вопросы и правок после «Исправить»: `{"kind": "answer" | "correction", "question", "answer"}`. Модель читает сообщение вместе с ними, и записи черновика заменяются по позиции, так что запись на том же месте сохраняет id. Живут столько же, сколько `input_text`, и удаляются вместе с неподтверждённым черновиком.
 
 **Лимит 1000 символов (FR-27).** Проверяется в сервисе до создания черновика; `CHECK (char_length(input_text) <= 1000)` — страховка на уровне БД.
 

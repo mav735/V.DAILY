@@ -55,6 +55,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/internal/users/{tg_id}/timezone:
@@ -82,7 +83,17 @@ paths:
     post:
       tags: [internal-drafts]
       summary: Turn a text message into proposed entries (FR-02, FR-04..FR-06, FR-10, FR-27)
-      description: Nothing is saved as an entry until confirm. A text over 1000 characters is rejected with MESSAGE_TOO_LONG and no draft.
+      description: >-
+        Nothing is saved as an entry until confirm. A text over 1000 characters is rejected with MESSAGE_TOO_LONG and
+        no draft. The language model splits the message into entries of the five categories; the draft comes back
+        "proposed", or "clarifying" with one question when an entry misses a required field or something is
+        ambiguous. 422 NOTHING_TO_SAVE: no entry in the message, no draft. 502 EXTRACTION_FAILED: the model is
+        unavailable, timed out or answered something unusable; a "failed" draft without the text is recorded (FR-26).
+        While the user's latest draft is "clarifying" and changed less than 30 minutes ago, the message is the
+        answer to its question, or the correction asked for with /correct (FR-07, FR-10): the model re-reads the
+        draft's message with every answer so far, and the draft's items are replaced by the result. The answer is
+        200 with that draft ("proposed", "clarifying" again, or "cancelled" when no entry is left). If the model
+        fails, 502 EXTRACTION_FAILED and the draft stays as it was.
       security: [{ internalToken: [] }]
       requestBody:
         required: true
@@ -100,15 +111,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Draft" }
+        "200":
+          description: The message answered the user's open draft; that draft as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "502": { $ref: "#/components/responses/UpstreamFailed" }
 
   /v1/internal/drafts/voice:
     post:
       tags: [internal-drafts]
       summary: Turn a voice message into proposed entries (FR-03, FR-26, FR-27)
-      description: The transcript goes through the same pipeline as text; the 1000-character limit is checked on the transcript before extraction.
+      description: >-
+        Speech recognition first (the stt service), then the same pipeline as text; the 1000-character limit is
+        checked on the transcript before extraction. Nothing is stored when recognition fails or the limit is
+        exceeded. The draft carries the transcript. 422 codes: SPEECH_NOT_RECOGNIZED (no speech or undecodable
+        audio), VOICE_TOO_LONG (over the recognizer's duration limit), TRANSCRIPT_TOO_LONG (FR-27), NOTHING_TO_SAVE.
+        502 codes: STT_FAILED (recognition unavailable or timed out, FR-26), EXTRACTION_FAILED. NOTHING_TO_SAVE and
+        EXTRACTION_FAILED answers also carry "transcript", so the user sees what was heard. A voice message can
+        answer the open draft like a text one (200); "transcript" is then what was heard in it.
       security: [{ internalToken: [] }]
       requestBody:
         required: true
@@ -127,8 +152,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Draft" }
+        "200":
+          description: The voice message answered the user's open draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "502": { $ref: "#/components/responses/UpstreamFailed" }
 
   /v1/internal/drafts/{id}:
@@ -138,6 +170,11 @@ paths:
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
+        - name: tg_id
+          in: query
+          required: true
+          description: Owner of the draft (NFR-08); another user's draft is 404.
+          schema: { type: integer, format: int64 }
       responses:
         "200":
           description: Draft
@@ -150,6 +187,10 @@ paths:
     patch:
       tags: [internal-drafts]
       summary: Edit the category or fields of one proposed entry (FR-07)
+      description: |
+        `fields` is merged into the current fields; a null value removes a field. When `category`
+        changes, only the fields the new category knows are kept, plus the main text
+        (title / description / text). `missing` is recomputed; INVALID_FIELDS (422) lists wrong values.
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
@@ -181,7 +222,13 @@ paths:
   /v1/internal/drafts/{id}/clarify:
     post:
       tags: [internal-drafts]
-      summary: Answer the open clarification question (FR-10, FR-25)
+      summary: Answer the open question of a draft, or give the correction asked for (FR-07, FR-10)
+      description: >-
+        What POST /drafts does with a message while the draft waits, for a known draft id. The answer has the
+        message limits (MESSAGE_TOO_LONG, EMPTY_MESSAGE) and the rate limit of a message. At most 5 answers per
+        draft: then 422 TOO_MANY_FOLLOWUPS (and POST /drafts starts a new draft instead). 409 DRAFT_NOT_EDITABLE
+        when the draft is not clarifying, DRAFT_EXPIRED after its 24 hours. 502 EXTRACTION_FAILED leaves the draft
+        as it was.
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
@@ -201,6 +248,40 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Draft" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "502": { $ref: "#/components/responses/UpstreamFailed" }
+
+  /v1/internal/drafts/{id}/correct:
+    post:
+      tags: [internal-drafts]
+      summary: «Исправить» - wait for a correction in words (FR-07)
+      description: >-
+        A "proposed" draft becomes "clarifying" with question {"item_id": null, "field": "correction", "text":
+        null}; the user's next message is applied as a correction ("не 550, а 500", "убери такси"). Confirm stays
+        allowed meanwhile and saves the entries as shown. A draft that already waits for an answer is returned
+        unchanged. PATCH .../items/{item_id} remains the structured way to edit one field.
+      security: [{ internalToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DraftId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tg_id]
+              properties:
+                tg_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The draft, waiting for the correction
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Draft" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -208,7 +289,10 @@ paths:
     post:
       tags: [internal-drafts]
       summary: Save every entry of the draft (FR-08, FR-11, FR-12)
-      description: One transaction. Idempotent - a repeated confirm of a saved draft returns 200 with the same saved entries and creates nothing.
+      description: >-
+        One transaction. Allowed for a "proposed" draft and for one waiting for a correction (after /correct).
+        Idempotent - a repeated confirm of a saved draft returns 200 with the same saved entries and creates
+        nothing. "items" are the saved draft items, for the bot to list.
       security: [{ internalToken: [] }]
       parameters:
         - { $ref: "#/components/parameters/DraftId" }
@@ -228,13 +312,16 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [draft_id, status, entry_ids]
+                required: [draft_id, status, entry_ids, items]
                 properties:
                   draft_id: { type: string, format: uuid }
                   status: { type: string, enum: [saved] }
                   entry_ids:
                     type: array
                     items: { type: string, format: uuid }
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/DraftItem" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -311,6 +398,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/app/me/timezone:
     put:
@@ -440,22 +528,25 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid input
+      description: "Invalid input: BAD_REQUEST, INVALID_TIMEZONE (not an IANA zone known to the tz database)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unauthorized:
-      description: Missing or invalid credentials
+      description: "Missing or invalid credentials: UNAUTHORIZED, INIT_DATA_EXPIRED. /v1/app/* may also answer 429 RATE_LIMITED."
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     NotFound:
-      description: Not found or owned by another user
+      description: "Not found or owned by another user: DRAFT_NOT_FOUND, ITEM_NOT_FOUND, USER_NOT_FOUND"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Conflict:
-      description: Draft is not in a state that allows this action
+      description: "Draft is not in a state that allows this action: DRAFT_NOT_EDITABLE, DRAFT_EXPIRED, DRAFT_INCOMPLETE (required fields missing), TIMEZONE_REQUIRED (calendar entry, user has no timezone)"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Unprocessable:
-      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE"
+      description: "MESSAGE_TOO_LONG (FR-27), TRANSCRIPT_TOO_LONG, EMPTY_MESSAGE, NOTHING_TO_SAVE (no entry in the message), INVALID_FIELDS (item edit), TOO_MANY_FOLLOWUPS (clarify)"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooManyRequests:
+      description: "RATE_LIMITED: more than DRAFTS_PER_MINUTE new messages or MINIAPP_REQUESTS_PER_MINUTE Mini App requests per user per minute"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     UpstreamFailed:
-      description: "SPEECH_NOT_RECOGNIZED or PROCESSING_FAILED (FR-26); nothing is saved"
+      description: "STT_FAILED or EXTRACTION_FAILED (FR-26); no entry and no message text is saved"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   schemas:
@@ -465,6 +556,7 @@ components:
       properties:
         code: { type: string, examples: [MESSAGE_TOO_LONG] }
         message: { type: string }
+        transcript: { type: string, description: "Voice drafts only: what was heard, on NOTHING_TO_SAVE and EXTRACTION_FAILED." }
 
     Category:
       type: string
@@ -503,13 +595,25 @@ components:
         id: { type: string, format: uuid }
         status: { type: string, enum: [received, proposed, clarifying, saved, cancelled, failed] }
         source: { type: string, enum: [text, voice] }
+        transcript:
+          type: [string, "null"]
+          description: >-
+            What speech recognition heard (source voice); null for text. In a 200 answer to POST /drafts/voice:
+            what was heard in that voice message.
         question:
           type: [object, "null"]
           description: Set while status is clarifying (FR-10).
           properties:
             item_id: { type: [string, "null"], format: uuid }
-            field: { type: string, examples: [amount, timezone] }
-            text: { type: string }
+            field:
+              type: string
+              examples: [amount_minor, date, details, correction]
+              description: >-
+                The first missing field of the item, "details" when the model asks about something else, or
+                "correction" after /correct (item_id null).
+            text:
+              type: [string, "null"]
+              description: The model's wording of the question; null lets the bot word it by field.
         items:
           type: array
           items: { $ref: "#/components/schemas/DraftItem" }

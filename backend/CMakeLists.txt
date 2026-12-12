@@ -19,9 +19,25 @@ find_package(Drogon CONFIG REQUIRED)
 
 file(GLOB_RECURSE BACKEND_PROD_SRC CONFIGURE_DEPENDS "src/*.cc")
 
+# The extraction prompt lives in resources/ and is compiled into the binary.
+set(EXTRACT_PROMPT ${CMAKE_CURRENT_SOURCE_DIR}/resources/extract_prompt.txt)
+set(EMBED_TEXT ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedText.cmake)
+set(GEN_PROMPT ${CMAKE_CURRENT_BINARY_DIR}/generated/ExtractPrompt.cc)
+add_custom_command(
+    OUTPUT ${GEN_PROMPT}
+    COMMAND ${CMAKE_COMMAND} -DTEXT_FILE=${EXTRACT_PROMPT} -DOUT_FILE=${GEN_PROMPT} -P ${EMBED_TEXT}
+    DEPENDS ${EXTRACT_PROMPT} ${EMBED_TEXT}
+    COMMENT "Embedding the extraction prompt"
+    VERBATIM
+)
+# A library of its own so the unit tests can check the shipped prompt too.
+add_library(vdaily_extract_prompt STATIC ${GEN_PROMPT})
+target_include_directories(vdaily_extract_prompt PUBLIC src)
+target_link_libraries(vdaily_extract_prompt PUBLIC Drogon::Drogon)
+
 add_executable(vdaily_backend ${BACKEND_PROD_SRC})
 target_include_directories(vdaily_backend PRIVATE src)
-target_link_libraries(vdaily_backend PRIVATE Drogon::Drogon)
+target_link_libraries(vdaily_backend PRIVATE Drogon::Drogon vdaily_extract_prompt)
 
 install(TARGETS vdaily_backend RUNTIME DESTINATION bin)
 
