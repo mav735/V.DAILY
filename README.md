@@ -23,7 +23,7 @@
 | `docs/api/openapi.yaml` | Контракт API |
 | `docs/data-model.md` | Модель данных |
 | `docs/user-flow.md` | Пользовательский сценарий и карта экранов |
-| `design/figma/` | Макеты бота и Mini App |
+| `docs/design/figma/` | Макеты бота и Mini App |
 
 ## Архитектура
 
@@ -158,7 +158,7 @@ flowchart TB
 | I05, I06 | Разбор на записи и категории моделью | готово |
 | I11 | Кнопки, ответы на вопросы, исправление словами | готово |
 | I07 | Отправка напоминаний: `reminders/due` и `reminders/{id}/sent` пока отвечают 501 | дальше |
-| — | Mini App: API готов, фронтенда нет, макеты в [`design/figma/`](design/figma) | не начато |
+| — | Mini App: API готов, фронтенда нет, макеты в [`docs/design/figma/`](docs/design/figma) | не начато |
 
 ## Запуск
 
@@ -219,3 +219,11 @@ API-тесты лежат в `backend/tests/api/` и используют тол
 CI запускает пять задач: юнит-тесты backend, юнит-тесты бота, миграции, API- и e2e-тесты, сервис распознавания с настоящей моделью. Слой с собранным Drogon кешируется в GitHub Actions, полная сборка нужна только при его изменении.
 
 Первая сборка компилирует Drogon из исходников (несколько минут), дальше слой берётся из кеша.
+
+## Дизайн
+
+Макеты бота и Mini App, 18 экранов в SVG для Figma, лежат в [`docs/design/figma/`](docs/design/figma). Как экраны связаны с требованиями, описано в [`docs/user-flow.md`](docs/user-flow.md).
+
+| Проверка черновика | Сохранено | Mini App «Сегодня» | Mini App «Финансы» |
+| --- | --- | --- | --- |
+| <img src="docs/design/figma/screens/05_bot_review_four_entries.svg" width="200" alt="Карточка черновика с четырьмя записями"> | <img src="docs/design/figma/screens/11_bot_saved.svg" width="200" alt="Бот сообщает, что записи сохранены"> | <img src="docs/design/figma/screens/12_miniapp_today.svg" width="200" alt="Экран «Сегодня» в Mini App"> | <img src="docs/design/figma/screens/14_miniapp_finance.svg" width="200" alt="Экран «Финансы» в Mini App"> |
