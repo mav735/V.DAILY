@@ -23,7 +23,7 @@
 | `docs/api/openapi.yaml` | Контракт API |
 | `docs/data-model.md` | Модель данных |
 | `docs/user-flow.md` | Пользовательский сценарий и карта экранов |
-| `design/figma/` | Макеты бота и Mini App |
+| `docs/design/figma/` | Макеты бота и Mini App |
 
 ## Архитектура
 
@@ -158,7 +158,7 @@ flowchart TB
 | I05, I06 | Разбор на записи и категории моделью | готово |
 | I11 | Кнопки, ответы на вопросы, исправление словами | готово |
 | I07 | Отправка напоминаний: `reminders/due` и `reminders/{id}/sent` пока отвечают 501 | дальше |
-| — | Mini App: API готов, фронтенда нет, макеты в [`design/figma/`](design/figma) | не начато |
+| — | Mini App: API готов, фронтенда нет, макеты в [`docs/design/figma/`](docs/design/figma) | не начато |
 
 ## Запуск
 
