@@ -11,6 +11,7 @@
 | `backend/` | REST API на Drogon (C++20) |
 | `tgbot/` | Telegram-бот на Drogon: long polling, единственный, кто говорит с Telegram |
 | `tgbot/resources/` | Все тексты бота и список часовых поясов |
+| `stt/` | Сервис распознавания речи (Python, GigaAM v4) и его тесты |
 | `backend/tests/unit/` | Юнит-тесты (Drogon test framework) |
 | `backend/tests/api/` | API-тесты и e2e-тесты бота на живом стеке (Python, stdlib) |
 | `.github/workflows/` | CI |
@@ -21,6 +22,143 @@
 | `docs/architecture.md` | Компоненты, потоки, статусы черновика |
 | `docs/api/openapi.yaml` | Контракт API |
 | `docs/data-model.md` | Модель данных |
+| `docs/user-flow.md` | Пользовательский сценарий и карта экранов |
+| `design/figma/` | Макеты бота и Mini App |
+
+## Архитектура
+
+Бот — тонкий транспорт: он говорит с Telegram и показывает карточки, но ничего не решает. Вся логика живёт в backend: лимиты, распознавание речи, разбор на записи, черновики, сохранение. Модели речи и языка стоят за интерфейсами, поэтому их можно заменить, не трогая конвейер. Подробно — в [`docs/architecture.md`](docs/architecture.md), контракт API — в [`docs/api/openapi.yaml`](docs/api/openapi.yaml), схема БД — в [`docs/data-model.md`](docs/data-model.md), сценарии и экраны — в [`docs/user-flow.md`](docs/user-flow.md).
+
+```mermaid
+flowchart LR
+    U(["Пользователь"])
+    TG["Telegram Bot API"]
+
+    subgraph compose["Docker Compose"]
+        BOT["tgbot<br/>C++ Drogon, long polling"]
+        API["backend<br/>C++ Drogon, REST API"]
+        STT["stt<br/>GigaAM v4 на CPU"]
+        DB[("PostgreSQL")]
+        MIG["migrate<br/>golang-migrate, один раз"]
+    end
+
+    subgraph host["хост sancock"]
+        RELAY["relay socat<br/>172.17.0.1:18082"]
+        LLM["basalt: Qwen4<br/>127.0.0.1:8082, GPU"]
+    end
+
+    MA["Mini App<br/>пока только макеты"]
+
+    U <--> TG
+    TG <-- "getUpdates, sendMessage" --> BOT
+    BOT -- "/v1/internal/*<br/>X-Internal-Token" --> API
+    API -- "POST /v1/transcribe, ogg" --> STT
+    API -- "/v1/chat/completions<br/>JSON-схема" --> RELAY --> LLM
+    API --> DB
+    MIG --> DB
+    U -.-> MA
+    MA -. "/v1/app/*<br/>initData Telegram" .-> API
+```
+
+| Компонент | Что делает |
+| --- | --- |
+| `tgbot` | Единственный, кто говорит с Telegram. Принимает текст и голосовые, скачивает аудио, показывает черновик с кнопками «Сохранить», «Исправить», «Отменить». Состояния диалога не хранит: id черновика лежит в кнопке, а чем считать следующее сообщение, решает backend. Тексты — в `tgbot/resources/`. |
+| `backend` | Бизнес-логика и два API: `/v1/internal/*` для бота (общий секрет) и `/v1/app/*` для Mini App (подпись initData). Никогда не ходит в `api.telegram.org`. |
+| `stt` | Распознавание речи: GigaAM v4 в отдельном контейнере на Python, наружу порт не открыт, аудио не хранит. |
+| LLM | Любой OpenAI-совместимый API. Для демо — локальная Qwen4 на видеокарте sancock, контейнер ходит к ней через relay на docker-мосту. |
+| PostgreSQL | Пользователи, черновики, записи пяти категорий, напоминания, аналитические события без текстов. |
+
+### Путь сообщения
+
+Ни одна запись не попадает в разделы, пока пользователь не нажал «Сохранить» (FR-08).
+
+```mermaid
+sequenceDiagram
+    actor U as Пользователь
+    participant B as tgbot
+    participant A as backend
+    participant S as stt
+    participant L as LLM
+    participant D as PostgreSQL
+
+    U->>B: текст или голосовое
+    B->>A: POST /drafts или /drafts/voice
+    opt голосовое
+        A->>S: аудио
+        S-->>A: текст
+    end
+    A->>A: лимит 1000 символов, лимит частоты
+    A->>L: промпт + сообщение
+    L-->>A: записи по JSON-схеме
+    A->>A: проверка каждого поля
+    A->>D: черновик и его записи
+    A-->>B: черновик
+    B-->>U: карточка с кнопками
+    opt вопрос модели или «Исправить»
+        U->>B: ответ или правка словами
+        B->>A: POST /drafts
+        A->>L: сообщение + все ответы
+        A->>D: записи черновика заменены
+        B-->>U: обновлённая карточка
+    end
+    U->>B: «Сохранить»
+    B->>A: POST /drafts/{id}/confirm
+    A->>D: одна транзакция: записи и напоминания
+    B-->>U: «Сохранил: …»
+```
+
+Модель одним вызовом делит сообщение на записи, назначает каждой категорию (событие, трата, еда, задача, заметка) и заполняет поля. Даты она не вычисляет, а берёт из таблицы «дата — день недели» в промпте. Ответу модели backend не доверяет: каждое поле проходит те же проверки, что и правка пользователя, а неверное значение отбрасывается. Если пропало обязательное поле, бот задаёт вопрос, и следующее сообщение пользователя становится ответом.
+
+### Черновик
+
+```mermaid
+stateDiagram-v2
+    [*] --> proposed: записи выделены
+    [*] --> clarifying: не хватает поля
+    [*] --> failed: модель не ответила
+    clarifying --> proposed: ответ
+    proposed --> clarifying: «Исправить»
+    clarifying --> clarifying: правка или ответ
+    proposed --> saved: «Сохранить»
+    clarifying --> saved: «Сохранить как есть»
+    proposed --> cancelled: «Отменить»
+    clarifying --> cancelled: «Отменить» или «убери всё»
+    saved --> [*]
+    cancelled --> [*]
+    failed --> [*]
+```
+
+Сохранение идемпотентно: повторное нажатие не создаёт дублей. Несохранённые черновики истекают и удаляются вместе с текстом сообщения.
+
+### Слои backend
+
+```mermaid
+flowchart TB
+    F["filters<br/>InternalAuthFilter, MiniAppAuthFilter"] --> C["controllers<br/>разбор запроса, ответ"]
+    C --> SV["services<br/>Intake, Draft, Entries, User"]
+    SV --> R["repositories<br/>весь SQL"]
+    SV --> CL["clients<br/>SpeechToText, EntryExtractor"]
+    SV --> DM["domain<br/>категории, статусы, поля, промпт"]
+    R --> PG[("PostgreSQL")]
+    CL --> EXT["stt, LLM"]
+```
+
+Зависимости идут только вниз: контроллеры не пишут SQL, сервисы не знают про HTTP, каждый запрос к БД берёт владельца (`user_id`) и не ищет строку только по id (NFR-08).
+
+### Что готово
+
+| Задача | Что | Состояние |
+| --- | --- | --- |
+| D01, D02 | Архитектура, контракт API, модель данных и миграции | готово |
+| I01 | CI, тестовый стек, окружения | готово |
+| I02 | Бот: `/start`, часовой пояс, приём сообщений | готово |
+| I03 | Черновики, хранение записей, чтение для Mini App | готово |
+| I12 | Лимит 1000 символов, формат ошибок, базовая защита | готово |
+| I04 | Распознавание речи (`stt`) | готово |
+| I05, I06 | Разбор на записи и категории моделью | готово |
+| I11 | Кнопки, ответы на вопросы, исправление словами | готово |
+| I07 | Отправка напоминаний: `reminders/due` и `reminders/{id}/sent` пока отвечают 501 | дальше |
+| — | Mini App: API готов, фронтенда нет, макеты в [`design/figma/`](design/figma) | не начато |
 
 ## Запуск
 
