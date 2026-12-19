@@ -322,6 +322,8 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/DraftItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 

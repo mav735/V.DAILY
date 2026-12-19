@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1000" viewBox="0 0 1640 1000" font-family="Noto Sans, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect width="1640" height="1000" fill="#ffffff"/>
+<text x="40" y="52" font-size="32" fill="#1f2937" text-anchor="start" font-weight="700">V.DAILY: C4 Context</text>
+<rect x="580" y="480" width="460" height="360" rx="16" fill="#f3f7fb" stroke="#2f6fa8" stroke-width="3" stroke-dasharray="14 8"/>
+<text x="602" y="818" font-size="22" fill="#2f6fa8" text-anchor="start" font-weight="700">Граница ответственности команды</text>
+<circle cx="190.0" cy="540" r="38" fill="#12395b"/>
+<rect x="40" y="570" width="300" height="190" rx="12" fill="#12395b" stroke="#12395b" stroke-width="3"/>
+<text x="190.0" y="636" font-size="28" fill="#ffffff" text-anchor="middle" font-weight="700">Пользователь</text>
+<text x="190.0" y="664" font-size="19" fill="#ffffff" text-anchor="middle">[роль]</text>
+<text x="190.0" y="696" font-size="21" fill="#ffffff" text-anchor="middle">ведёт дневник дел,</text>
+<text x="190.0" y="723" font-size="21" fill="#ffffff" text-anchor="middle">трат, еды и мыслей</text>
+<rect x="640" y="110" width="340" height="170" rx="12" fill="#6b7280" stroke="#6b7280" stroke-width="3"/>
+<text x="810.0" y="180" font-size="28" fill="#ffffff" text-anchor="middle" font-weight="700">Telegram</text>
+<text x="810.0" y="208" font-size="19" fill="#ffffff" text-anchor="middle">[внешняя система]</text>
+<text x="810.0" y="240" font-size="21" fill="#ffffff" text-anchor="middle">мессенджер и Bot API</text>
+<rect x="630" y="560" width="360" height="220" rx="12" fill="#2f6fa8" stroke="#2f6fa8" stroke-width="3"/>
+<text x="810.0" y="628" font-size="28" fill="#ffffff" text-anchor="middle" font-weight="700">V.DAILY</text>
+<text x="810.0" y="656" font-size="19" fill="#ffffff" text-anchor="middle">[система]</text>
+<text x="810.0" y="688" font-size="21" fill="#ffffff" text-anchor="middle">превращает сообщение</text>
+<text x="810.0" y="714" font-size="21" fill="#ffffff" text-anchor="middle">в записи пяти категорий</text>
+<text x="810.0" y="741" font-size="21" fill="#ffffff" text-anchor="middle">и хранит их</text>
+<rect x="1290" y="580" width="310" height="180" rx="12" fill="#6b7280" stroke="#6b7280" stroke-width="3"/>
+<text x="1445.0" y="641" font-size="28" fill="#ffffff" text-anchor="middle" font-weight="700">LLM API</text>
+<text x="1445.0" y="669" font-size="19" fill="#ffffff" text-anchor="middle">[внешняя система]</text>
+<text x="1445.0" y="701" font-size="21" fill="#ffffff" text-anchor="middle">OpenAI-совместимый</text>
+<text x="1445.0" y="728" font-size="21" fill="#ffffff" text-anchor="middle">сервер модели</text>
+<polyline points="190,500 190,195 636,195" fill="none" stroke="#374151" stroke-width="3" marker-end="url(#a)"/>
+<text x="215" y="105" font-size="22" fill="#1f2937" text-anchor="start">Отправляет текст и голосовые,</text>
+<text x="215" y="133" font-size="22" fill="#1f2937" text-anchor="start">нажимает «Сохранить»,</text>
+<text x="215" y="161" font-size="22" fill="#1f2937" text-anchor="start">получает карточки и ответы</text>
+<polyline points="810,556 810,284" fill="none" stroke="#374151" stroke-width="3" marker-end="url(#a)"/>
+<text x="832" y="345" font-size="22" fill="#1f2937" text-anchor="start">Забирает сообщения и голосовые файлы,</text>
+<text x="832" y="373" font-size="22" fill="#1f2937" text-anchor="start">отправляет карточки и ответы</text>
+<text x="832" y="401" font-size="22" fill="#1f2937" text-anchor="start">(HTTPS/JSON)</text>
+<polyline points="994,670 1286,670" fill="none" stroke="#374151" stroke-width="3" marker-end="url(#a)"/>
+<text x="1165" y="590" font-size="22" fill="#1f2937" text-anchor="middle">Просит выделить</text>
+<text x="1165" y="618" font-size="22" fill="#1f2937" text-anchor="middle">записи из текста</text>
+<text x="1165" y="705" font-size="20" fill="#1f2937" text-anchor="middle">(HTTP/JSON)</text>
+<polyline points="344,670 626,670" fill="none" stroke="#374151" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#a)"/>
+<text x="460" y="590" font-size="22" fill="#1f2937" text-anchor="middle">Смотрит записи</text>
+<text x="460" y="618" font-size="22" fill="#1f2937" text-anchor="middle">в Mini App</text>
+<text x="460" y="705" font-size="20" fill="#1f2937" text-anchor="middle">(HTTPS)</text>
+<rect x="40" y="933" width="24" height="20" rx="4" fill="#12395b"/>
+<text x="74" y="950" font-size="20" fill="#1f2937" text-anchor="start">пользователь</text>
+<rect x="240" y="933" width="24" height="20" rx="4" fill="#2f6fa8"/>
+<text x="274" y="950" font-size="20" fill="#1f2937" text-anchor="start">разрабатывает команда</text>
+<rect x="540" y="933" width="24" height="20" rx="4" fill="#6b7280"/>
+<text x="574" y="950" font-size="20" fill="#1f2937" text-anchor="start">внешняя система</text>
+<line x1="780" y1="943" x2="830" y2="943" stroke="#374151" stroke-width="3" stroke-dasharray="10 7"/>
+<text x="842" y="950" font-size="20" fill="#1f2937" text-anchor="start">запланировано (Mini App)</text>
+</svg>
