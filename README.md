@@ -19,6 +19,7 @@
 | `scripts/` | Служебные скрипты |
 | `docker/dockerfiles/` | Dockerfile сервисов |
 | `docs/` | Продуктовая документация и план проекта |
+| `architecture/` | Рабочий лист по архитектуре: C4, контракт метода, модель данных, ADR |
 | `docs/architecture.md` | Компоненты, потоки, статусы черновика |
 | `docs/api/openapi.yaml` | Контракт API |
 | `docs/data-model.md` | Модель данных |
