@@ -2,6 +2,7 @@
 
 #include <trantor/utils/Logger.h>
 
+#include <cmath>
 #include <string_view>
 
 #include "resources/Catalog.h"
@@ -45,6 +46,19 @@ std::string datePart(const Json::Value& v, const char* prefix = ", ") {
     return v.isString() ? prefix + formatDate(v.asString()) : std::string();
 }
 
+// ", ≈320 ккал (Б 12, Ж 15, У 31), порция примерная": estimates, and said so
+// (FR-18). "" when the meal has none.
+std::string nutritionPart(const Json::Value& f) {
+    if (!f["kcal"].isNumeric()) return {};
+    const auto rounded = [&f](const char* key) { return std::to_string(std::lround(f[key].asDouble())); };
+    std::string out = ", ≈" + rounded("kcal") + " ккал";
+    if (f["protein_g"].isNumeric() && f["fat_g"].isNumeric() && f["carbs_g"].isNumeric()) {
+        out += " (Б " + rounded("protein_g") + ", Ж " + rounded("fat_g") + ", У " + rounded("carbs_g") + ")";
+    }
+    if (f["portion_assumed"].isBool() && f["portion_assumed"].asBool()) out += ", порция примерная";
+    return out;
+}
+
 // One line per proposed entry: "• Финансы: 500 ₽ такси".
 std::string itemLine(const Json::Value& item) {
     const std::string category = item["category"].asString();
@@ -63,8 +77,7 @@ std::string itemLine(const Json::Value& item) {
         }
     } else if (category == "food") {
         summary = f["description"].asString();
-        // FR-18: an estimate, and said so.
-        if (f["kcal"].isNumeric()) summary += ", ≈" + std::to_string(f["kcal"].asInt()) + " ккал";
+        summary += nutritionPart(f);
     } else if (category == "task") {
         summary = f["text"].asString() + datePart(f["due_date"], ", до ");
     } else {

@@ -298,6 +298,30 @@ DROGON_TEST(card_shows_the_reminder) {
     CHECK(bot::draftCard(draft).text.find("• Календарь: Встреча, 24.12.2026 15:00, напомню в это время") != std::string::npos);
 }
 
+// FR-18: four estimates, and an assumed portion is said to be one.
+DROGON_TEST(card_shows_the_nutrition_estimate) {
+    Json::Value draft = draftJson("proposed");
+    Json::Value meal;
+    meal["category"] = "food";
+    meal["fields"]["description"] = "Борщ";
+    meal["fields"]["kcal"] = 319.6;
+    meal["fields"]["protein_g"] = 12.4;
+    meal["fields"]["fat_g"] = 15;
+    meal["fields"]["carbs_g"] = 30.5;
+    meal["fields"]["portion_assumed"] = true;
+    draft["items"] = Json::Value(Json::arrayValue);
+    draft["items"].append(meal);
+    CHECK(bot::draftCard(draft).text.find("• Питание: Борщ, ≈320 ккал (Б 12, Ж 15, У 31), порция примерная") !=
+          std::string::npos);
+    draft["items"][0]["fields"]["portion_assumed"] = false;
+    CHECK(bot::draftCard(draft).text.find("порция") == std::string::npos);
+    // No estimate: nothing to assume about.
+    for (const char* key : {"kcal", "protein_g", "fat_g", "carbs_g"}) draft["items"][0]["fields"].removeMember(key);
+    draft["items"][0]["fields"]["portion_assumed"] = true;
+    CHECK(bot::draftCard(draft).text.find("ккал") == std::string::npos);
+    CHECK(bot::draftCard(draft).text.find("порция") == std::string::npos);
+}
+
 DROGON_TEST(reminder_offsets_format) {
     CHECK(bot::formatMinutes(15) == "15 мин");
     CHECK(bot::formatMinutes(60) == "1 ч");
