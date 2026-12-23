@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "domain/MessageLimit.h"
+#include "repositories/AnalyticsRepository.h"
 #include "repositories/Commit.h"
 #include "repositories/DraftsRepository.h"
 #include "repositories/UsersRepository.h"
@@ -13,6 +14,7 @@ namespace vdaily::services {
 
 using clients::Extraction;
 using clients::Transcription;
+using ItemEvent = repositories::AnalyticsRepository::ItemEvent;
 
 namespace {
 
@@ -22,6 +24,24 @@ std::vector<domain::ProposedItem> proposeAll(const Extraction& extraction, const
         items.push_back(domain::proposeItem(extracted, context.expense_categories));
     }
     return items;
+}
+
+// Why a transcription cannot be processed as a message, or None.
+IntakeService::Error transcriptError(const Transcription& heard) {
+    using Error = IntakeService::Error;
+    switch (heard.status) {
+        case Transcription::Status::Ok: break;
+        case Transcription::Status::BadAudio: return Error::NotRecognized;
+        case Transcription::Status::TooLong: return Error::VoiceTooLong;
+        case Transcription::Status::Failed: return Error::SttFailed;
+    }
+    switch (domain::checkMessage(heard.text)) {
+        case domain::MessageCheck::Ok: return Error::None;
+        case domain::MessageCheck::Empty: return Error::NotRecognized;
+        case domain::MessageCheck::TooLong: return Error::TranscriptTooLong;
+        case domain::MessageCheck::InvalidUtf8: LOG_ERROR << "stt: transcript is not UTF-8"; return Error::SttFailed;
+    }
+    return Error::SttFailed;
 }
 
 }  // namespace
@@ -36,23 +56,14 @@ drogon::Task<IntakeService::Result> IntakeService::fromText(std::string user_id,
 drogon::Task<IntakeService::Result> IntakeService::fromVoice(std::string user_id, std::int64_t tg_id,
                                                              std::string audio) {
     const Transcription heard = co_await stt_.transcribe(std::move(audio));
-    switch (heard.status) {
-        case Transcription::Status::Ok: break;
-        case Transcription::Status::BadAudio: co_return Result{Error::NotRecognized, {}, {}, false};
-        case Transcription::Status::TooLong: co_return Result{Error::VoiceTooLong, {}, {}, false};
-        case Transcription::Status::Failed: co_return Result{Error::SttFailed, {}, {}, false};
-    }
-    switch (domain::checkMessage(heard.text)) {
-        case domain::MessageCheck::Ok: break;
-        case domain::MessageCheck::Empty: co_return Result{Error::NotRecognized, {}, {}, false};
-        case domain::MessageCheck::TooLong: co_return Result{Error::TranscriptTooLong, {}, {}, false};
-        case domain::MessageCheck::InvalidUtf8:
-            LOG_ERROR << "stt: transcript is not UTF-8";
-            co_return Result{Error::SttFailed, {}, {}, false};
+    std::string source = "voice";
+    if (const Error error = transcriptError(heard); error != Error::None) {
+        repositories::AnalyticsRepository analytics{db_};
+        co_await analytics.recordFailure(std::move(user_id), std::move(source));
+        co_return Result{error, {}, {}, false};
     }
     // The measured length, not the one the client claims.
     const std::optional<int> seconds = static_cast<int>(std::lround(heard.duration_sec));
-    std::string source = "voice";
     auto result = co_await intake(std::move(user_id), tg_id, std::move(source), heard.text, seconds);
     result.transcript = heard.text;
     co_return result;
@@ -102,6 +113,8 @@ drogon::Task<IntakeService::Result> IntakeService::propose(std::string user_id, 
     if (extraction.status != Extraction::Status::Ok) {
         const std::string code = "EXTRACTION_FAILED";
         co_await drafts.createFailed(user_id, source, voice_duration_sec, code);
+        repositories::AnalyticsRepository analytics{db_};
+        co_await analytics.recordFailure(std::move(user_id), std::move(source));
         co_return Result{Error::ExtractionFailed, {}, {}, false};
     }
     if (extraction.items.empty()) co_return Result{Error::NothingFound, {}, {}, false};
@@ -114,8 +127,10 @@ drogon::Task<IntakeService::Result> IntakeService::propose(std::string user_id, 
     std::string draft_id;
     try {
         repositories::DraftsRepository in_trans{client};
-        draft_id = co_await in_trans.createProposed(std::move(user_id), std::move(source), std::move(text),
-                                                     voice_duration_sec, std::move(items), question);
+        draft_id = co_await in_trans.createProposed(user_id, std::move(source), std::move(text), voice_duration_sec,
+                                                     std::move(items), question);
+        repositories::AnalyticsRepository analytics{client};
+        co_await analytics.recordItems(std::move(user_id), draft_id, ItemEvent::Proposed);
     } catch (...) {
         trans->rollback();
         throw;
@@ -161,6 +176,7 @@ drogon::Task<IntakeService::Result> IntakeService::answer(std::string draft_id, 
     Error error = Error::None;
     try {
         repositories::DraftsRepository in_trans{client};
+        repositories::AnalyticsRepository analytics{client};
         const auto locked = co_await in_trans.find(draft_id, tg_id, /*lock=*/true);
         // Decided, expired or answered by a concurrent message while the model ran.
         if (!locked || locked->status != domain::DraftStatus::Clarifying || locked->expired ||
@@ -169,9 +185,15 @@ drogon::Task<IntakeService::Result> IntakeService::answer(std::string draft_id, 
         } else if (items.empty()) {
             // "Убери всё": nothing left to save.
             co_await in_trans.markCancelled(draft->user_id, draft->id);
+            co_await analytics.recordItems(draft->user_id, draft->id, ItemEvent::Cancelled);
         } else {
+            // Entries past the new list are about to be deleted.
+            const int kept = static_cast<int>(items.size());
+            co_await analytics.recordItems(draft->user_id, draft->id, ItemEvent::Cancelled, kept);
             co_await in_trans.replaceItems(draft->user_id, draft->id, std::move(items), correction, question,
                                            std::move(followups));
+            co_await analytics.recordItems(draft->user_id, draft->id, ItemEvent::Proposed);
+            co_await analytics.recordItems(draft->user_id, draft->id, ItemEvent::Edited);
         }
     } catch (...) {
         trans->rollback();

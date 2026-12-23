@@ -160,6 +160,7 @@ flowchart TB
 | I11 | Кнопки, ответы на вопросы, исправление словами | готово |
 | I07 | Напоминания о событиях: бот присылает их в срок | готово |
 | I08, I09, I10 | Поля, проверки и карточки расходов, питания с КБЖУ, задач и заметок | готово |
+| I13 | События аналитики и метрики M-01…M-04 | готово |
 | — | Mini App: API готов, фронтенда нет, макеты в [`docs/design/figma/`](docs/design/figma) | не начато |
 
 ## Запуск
@@ -194,6 +195,12 @@ tmux new -d -s llm-relay "socat -d TCP-LISTEN:18082,bind=172.17.0.1,reuseaddr,fo
 `INTERNAL_API_SECRET` — не короче 24 символов (`openssl rand -hex 32`), иначе backend не стартует.
 
 Необязательные для backend: `DB_CONNECTIONS` (4), `MINIAPP_AUTH_MAX_AGE_SECONDS` (86400), `LOG_LEVEL` (`INFO`; также `TRACE`, `DEBUG`, `WARN`, `ERROR`), `DRAFTS_PER_MINUTE` (20) и `MINIAPP_REQUESTS_PER_MINUTE` (120) — лимиты на пользователя, 0 выключает, `DRAFT_PURGE_INTERVAL_SECONDS` (600) — как часто удалять истёкшие черновики. Ограничения и меры защиты — в [`docs/architecture.md`](docs/architecture.md#ограничения-и-защита-данных).
+
+Метрики продукта M-01…M-04 из PRD считает один запрос:
+
+```bash
+docker compose exec -T postgres psql -U vdaily -d vdaily < scripts/metrics.sql
+```
 
 ## Окружения
 
