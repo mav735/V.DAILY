@@ -21,11 +21,4 @@ inline drogon::HttpResponsePtr makeError(drogon::HttpStatusCode status,
     return resp;
 }
 
-// Placeholder answer for routes whose contract is fixed in docs/api/openapi.yaml
-// but whose implementation lands in a later task of the plan.
-inline drogon::HttpResponsePtr notImplemented() {
-    return makeError(drogon::k501NotImplemented, "NOT_IMPLEMENTED",
-                     "This endpoint is specified but not implemented yet.");
-}
-
 }  // namespace vdaily::utils

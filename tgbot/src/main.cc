@@ -1,6 +1,7 @@
 // V.DAILY Telegram bot: the only component that talks to Telegram
 // (docs/architecture.md). Long-polls updates and forwards user input to the
-// backend's /v1/internal/* API. No database of its own.
+// backend's /v1/internal/* API; sends the reminders the backend has due. No
+// database of its own.
 
 #include <drogon/drogon.h>
 
@@ -9,6 +10,7 @@
 #include <memory>
 #include <string>
 
+#include "ReminderLoop.h"
 #include "UpdateLoop.h"
 #include "backend/BackendClient.h"
 #include "bot/Bot.h"
@@ -65,6 +67,10 @@ int main(int argc, char* argv[]) {
     std::shared_ptr<vdaily::tgbot::backend::BackendClient> backend;
     std::shared_ptr<vdaily::tgbot::bot::Bot> bot;
     std::shared_ptr<vdaily::tgbot::UpdateLoop> loop;
+    // The reminder loop's own clients: see ReminderLoop.h.
+    std::shared_ptr<vdaily::tgbot::telegram::BotApiClient> reminder_tg;
+    std::shared_ptr<vdaily::tgbot::backend::BackendClient> reminder_backend;
+    std::shared_ptr<vdaily::tgbot::ReminderLoop> reminders;
     drogon::app().registerBeginningAdvice([&] {
         tg = std::make_shared<vdaily::tgbot::telegram::BotApiClient>(cfg.telegram_api_url, cfg.telegram_bot_token,
                                                                     cfg.getupdates_timeout_seconds);
@@ -84,10 +90,18 @@ int main(int argc, char* argv[]) {
                 LOG_WARN << "tgbot: startup setup failed (bot keeps running): " << e.what();
             }
         });
+        reminder_tg = std::make_shared<vdaily::tgbot::telegram::BotApiClient>(
+            cfg.telegram_api_url, cfg.telegram_bot_token, cfg.getupdates_timeout_seconds);
+        reminder_backend =
+            std::make_shared<vdaily::tgbot::backend::BackendClient>(cfg.backend_url, cfg.internal_api_secret);
+        reminders = std::make_shared<vdaily::tgbot::ReminderLoop>(*reminder_tg, *reminder_backend,
+                                                                  cfg.reminder_poll_seconds);
+        reminders->start();
         LOG_INFO << "tgbot: started, backend " << cfg.backend_url;
     });
 
     drogon::app().run();
+    if (reminders) reminders->stop();
     if (loop) loop->stop();
     return EXIT_SUCCESS;
 }

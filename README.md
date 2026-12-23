@@ -136,7 +136,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
     F["filters<br/>InternalAuthFilter, MiniAppAuthFilter"] --> C["controllers<br/>разбор запроса, ответ"]
-    C --> SV["services<br/>Intake, Draft, Entries, User"]
+    C --> SV["services<br/>Intake, Draft, Entries, Reminder, User"]
     SV --> R["repositories<br/>весь SQL"]
     SV --> CL["clients<br/>SpeechToText, EntryExtractor"]
     SV --> DM["domain<br/>категории, статусы, поля, промпт"]
@@ -158,7 +158,7 @@ flowchart TB
 | I04 | Распознавание речи (`stt`) | готово |
 | I05, I06 | Разбор на записи и категории моделью | готово |
 | I11 | Кнопки, ответы на вопросы, исправление словами | готово |
-| I07 | Отправка напоминаний: `reminders/due` и `reminders/{id}/sent` пока отвечают 501 | дальше |
+| I07 | Напоминания о событиях: бот присылает их в срок | готово |
 | — | Mini App: API готов, фронтенда нет, макеты в [`docs/design/figma/`](docs/design/figma) | не начато |
 
 ## Запуск
@@ -181,7 +181,7 @@ tmux new -d -s llm-relay "socat -d TCP-LISTEN:18082,bind=172.17.0.1,reuseaddr,fo
 
 Без модели сообщения получают «не получилось обработать», черновики не создаются.
 
-Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
+Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `REMINDER_POLL_SECONDS` (15) — как часто проверять наступившие напоминания, `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
 
 Проверить весь путь в Telegram:
 

@@ -147,7 +147,7 @@ FieldsCheck checkFields(Category category, const Json::Value& fields) {
             c.date("date", true);
             c.time("time");
             c.text("description", false);
-            c.integer("remind_before_minutes", 1, kMaxReminderMinutes, false);
+            c.integer("remind_before_minutes", 0, kMaxReminderMinutes, false);  // 0: when it begins
             // FR-14: "за час до" needs the hour of the event.
             if (out.fields.isMember("remind_before_minutes") && !out.fields.isMember("time")) {
                 out.errors.emplace_back("remind_before_minutes: needs time");

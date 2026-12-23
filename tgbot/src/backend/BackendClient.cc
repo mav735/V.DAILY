@@ -108,4 +108,19 @@ Reply BackendClient::cancelDraft(std::int64_t tg_id, const std::string& draft_id
     return draftAction(tg_id, draft_id, "cancel");
 }
 
+Reply BackendClient::dueReminders(int limit) {
+    auto req = drogon::HttpRequest::newHttpRequest();
+    req->setMethod(drogon::Get);
+    req->setPath("/v1/internal/reminders/due");
+    req->setParameter("limit", std::to_string(limit));
+    return send(req, kDefaultTimeoutSec);
+}
+
+Reply BackendClient::reminderSent(const std::string& reminder_id) {
+    auto req = drogon::HttpRequest::newHttpRequest();
+    req->setMethod(drogon::Post);
+    req->setPath("/v1/internal/reminders/" + reminder_id + "/sent");
+    return send(req, kDefaultTimeoutSec);
+}
+
 }  // namespace vdaily::tgbot::backend

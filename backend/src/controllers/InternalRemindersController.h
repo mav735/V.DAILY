@@ -8,7 +8,8 @@
 namespace vdaily::controllers {
 
 // FR-14: reminders are a queue in Postgres drained by the tgbot, because only
-// the bot talks to Telegram. The bot polls `due`, sends, then acks `sent`.
+// the bot talks to Telegram. The bot polls `due` (?limit=1..100, default 50),
+// sends each, then acknowledges it with `sent` (404 for an unknown id).
 class InternalRemindersController : public drogon::HttpController<InternalRemindersController> {
    public:
     METHOD_LIST_BEGIN
