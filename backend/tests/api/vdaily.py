@@ -73,22 +73,24 @@ def app(method, path, tg_id, body=None, **kw):
     return request(method, path, body, headers=hdrs, **kw)
 
 
-def psql(sql):
-    """Run SQL in the test database and return stdout (tab-separated rows)."""
+def compose(*args, stdin=None):
+    """Run `docker compose <args>` on the test stack and return stdout."""
     cmd = ["docker", "compose", "-p", os.environ["VDAILY_COMPOSE_PROJECT"],
-           "--env-file", os.environ["VDAILY_COMPOSE_ENV_FILE"]]
+           "--env-file", os.environ["VDAILY_COMPOSE_ENV_FILE"], "--profile", "bot"]
     for path in os.environ["VDAILY_COMPOSE_FILES"].split(":"):
         cmd += ["-f", path]
-    cmd += [
-        "exec", "-T", "postgres",
-        "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-F", "\t",
-        "-U", os.environ.get("POSTGRES_USER", "vdaily"),
-        "-d", os.environ.get("POSTGRES_DB", "vdaily"),
-    ]
-    out = subprocess.run(cmd, input=sql, capture_output=True, text=True, check=False)
+    out = subprocess.run(cmd + list(args), input=stdin, capture_output=True, text=True, check=False)
     if out.returncode != 0:
-        raise RuntimeError(f"psql failed: {out.stderr}")
-    return out.stdout.strip()
+        raise RuntimeError(f"docker compose {args[0]} failed: {out.stderr}")
+    return out.stdout
+
+
+def psql(sql):
+    """Run SQL in the test database and return stdout (tab-separated rows)."""
+    return compose("exec", "-T", "postgres",
+                   "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-F", "\t",
+                   "-U", os.environ.get("POSTGRES_USER", "vdaily"),
+                   "-d", os.environ.get("POSTGRES_DB", "vdaily"), stdin=sql).strip()
 
 
 FAKE_TELEGRAM_URL = os.environ.get("VDAILY_FAKE_TELEGRAM_URL", "http://127.0.0.1:8081")

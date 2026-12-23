@@ -47,6 +47,10 @@ class BackendApi {
     virtual Reply confirmDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
     virtual Reply correctDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
     virtual Reply cancelDraft(std::int64_t tg_id, const std::string& draft_id) = 0;
+    // The reminder queue (FR-14): {"items": [Reminder]} claimed for sending,
+    // and the acknowledgement of a delivered one.
+    virtual Reply dueReminders(int limit) = 0;
+    virtual Reply reminderSent(const std::string& reminder_id) = 0;
 };
 
 }  // namespace vdaily::tgbot::backend

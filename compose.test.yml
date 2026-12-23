@@ -63,3 +63,4 @@ services:
       TELEGRAM_API_URL: http://fake-telegram:8081
       MINIAPP_URL: https://miniapp.test
       GETUPDATES_TIMEOUT_SECONDS: 2
+      REMINDER_POLL_SECONDS: 1

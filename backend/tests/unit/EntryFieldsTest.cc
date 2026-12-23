@@ -59,6 +59,20 @@ DROGON_TEST(wrong_values_are_errors) {
     CHECK(!checkFields(Category::Journal, json("[]")).ok());
 }
 
+DROGON_TEST(reminder_offset_range) {
+    // FR-14: from "в 10:00" itself (0) up to a week before.
+    const auto with = [](int minutes) {
+        Json::Value f = json(R"({"title":"x","date":"2026-10-13","time":"10:00"})");
+        f["remind_before_minutes"] = minutes;
+        return checkFields(Category::Calendar, f);
+    };
+    CHECK(with(0).ok());
+    CHECK(with(0).fields["remind_before_minutes"].asInt() == 0);
+    CHECK(with(7 * 24 * 60).ok());
+    CHECK(!with(-1).ok());
+    CHECK(!with(7 * 24 * 60 + 1).ok());
+}
+
 DROGON_TEST(nutrition_all_four_or_none) {
     // FR-18.
     const auto all = checkFields(Category::Food, json(R"({"description":"борщ","date":"2026-10-12",

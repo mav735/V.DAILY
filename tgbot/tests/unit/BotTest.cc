@@ -1,94 +1,19 @@
 #include <drogon/drogon_test.h>
 
-#include <deque>
 #include <string>
 #include <vector>
 
+#include "Fakes.h"
 #include "bot/Bot.h"
 #include "resources/Catalog.h"
 
 using namespace vdaily::tgbot;
 using backend::Reply;
 using telegram::Update;
+using vdaily::tgbot::testing::FakeBackend;
+using vdaily::tgbot::testing::FakeTelegram;
 
 namespace {
-
-struct Sent {
-    std::string method;
-    std::int64_t chat_id{0};
-    std::int64_t message_id{0};
-    std::string text;
-    telegram::Keyboard keyboard;
-};
-
-class FakeTelegram : public telegram::TelegramApi {
-   public:
-    std::vector<Sent> sent;
-    std::string file = "OGG";
-    bool fail_download = false;
-
-    std::vector<Json::Value> getUpdates(std::int64_t) override { return {}; }
-    std::int64_t sendMessage(std::int64_t chat, const std::string& text, const telegram::Keyboard& kb) override {
-        sent.push_back({"sendMessage", chat, 0, text, kb});
-        return 100 + static_cast<std::int64_t>(sent.size());
-    }
-    void editMessageText(std::int64_t chat, std::int64_t id, const std::string& text,
-                         const telegram::Keyboard& kb) override {
-        sent.push_back({"editMessageText", chat, id, text, kb});
-    }
-    void answerCallbackQuery(const std::string&, const std::string& text) override {
-        sent.push_back({"answerCallbackQuery", 0, 0, text, {}});
-    }
-    std::string downloadFile(const std::string&) override {
-        if (fail_download) throw telegram::TelegramError("boom");
-        return file;
-    }
-};
-
-class FakeBackend : public backend::BackendApi {
-   public:
-    std::vector<std::string> calls;
-    std::deque<Reply> replies;  // next answers; default 200 {}
-    std::string last_text;
-    std::string last_voice;
-    std::string last_timezone;
-
-    Reply next() {
-        if (replies.empty()) return Reply{200, "", Json::Value(Json::objectValue)};
-        Reply r = replies.front();
-        replies.pop_front();
-        return r;
-    }
-    Reply startUser(const backend::Profile&) override {
-        calls.push_back("start");
-        return next();
-    }
-    Reply setTimezone(std::int64_t, const std::string& tz) override {
-        calls.push_back("timezone");
-        last_timezone = tz;
-        return next();
-    }
-    Reply createTextDraft(std::int64_t, const std::string& text) override {
-        calls.push_back("text");
-        last_text = text;
-        return next();
-    }
-    Reply createVoiceDraft(std::int64_t, int, const std::string& ogg) override {
-        calls.push_back("voice");
-        last_voice = ogg;
-        return next();
-    }
-    std::string last_draft;
-    Reply draftCall(const char* name, const std::string& id) {
-        calls.push_back(name);
-        last_draft = id;
-        return next();
-    }
-    Reply getDraft(std::int64_t, const std::string& id) override { return draftCall("get", id); }
-    Reply confirmDraft(std::int64_t, const std::string& id) override { return draftCall("confirm", id); }
-    Reply correctDraft(std::int64_t, const std::string& id) override { return draftCall("correct", id); }
-    Reply cancelDraft(std::int64_t, const std::string& id) override { return draftCall("cancel", id); }
-};
 
 Update command(const std::string& name) {
     Update u;
@@ -355,6 +280,32 @@ DROGON_TEST(draft_reply_texts) {
     CHECK(describeDraftReply(error(502, "EXTRACTION_FAILED")).text == msg("processing_failed"));
 }
 
+// FR-14: the user sees the reminder before saving, and that there is none.
+DROGON_TEST(card_shows_the_reminder) {
+    Json::Value draft = draftJson("proposed");
+    Json::Value event;
+    event["category"] = "calendar";
+    event["fields"]["title"] = "Встреча";
+    event["fields"]["date"] = "2026-12-24";
+    event["fields"]["time"] = "15:00";
+    draft["items"] = Json::Value(Json::arrayValue);
+    draft["items"].append(event);
+    CHECK(bot::draftCard(draft).text.find("напомню") == std::string::npos);
+    draft["items"][0]["fields"]["remind_before_minutes"] = 60;
+    CHECK(bot::draftCard(draft).text.find("• Календарь: Встреча, 24.12.2026 15:00, напомню за 1 ч") != std::string::npos);
+    CHECK(bot::savedText(draft["items"]).find(", напомню за 1 ч") != std::string::npos);
+    draft["items"][0]["fields"]["remind_before_minutes"] = 0;
+    CHECK(bot::draftCard(draft).text.find("• Календарь: Встреча, 24.12.2026 15:00, напомню в это время") != std::string::npos);
+}
+
+DROGON_TEST(reminder_offsets_format) {
+    CHECK(bot::formatMinutes(15) == "15 мин");
+    CHECK(bot::formatMinutes(60) == "1 ч");
+    CHECK(bot::formatMinutes(90) == "1 ч 30 мин");
+    CHECK(bot::formatMinutes(1440) == "1 дн");
+    CHECK(bot::formatMinutes(2 * 1440 + 65) == "2 дн 1 ч 5 мин");
+}
+
 DROGON_TEST(dates_format) {
     CHECK(bot::formatDate("2026-12-16") == "16.12.2026");
     CHECK(bot::formatDate("завтра") == "завтра");
@@ -377,7 +328,8 @@ DROGON_TEST(every_message_key_used_by_the_bot_exists) {
                             "category_journal", "draft_updated", "draft_saved", "draft_cancelled",
                             "draft_all_removed", "draft_expired", "ask_correction", "timezone_before_save",
                             "button_save", "button_edit", "button_cancel", "button_save_as_is", "toast_saved",
-                            "toast_cancelled", "toast_answer_first"}) {
+                            "toast_cancelled", "toast_answer_first", "reminder", "reminder_today",
+                            "reminder_tomorrow", "reminder_on_date"}) {
         CHECK(!msg(key).empty());
     }
     CHECK(resources::Catalog::instance().timezones().size() == 12);

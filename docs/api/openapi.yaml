@@ -356,6 +356,10 @@ paths:
     get:
       tags: [internal-reminders]
       summary: Reminders whose time has come, claimed for sending (FR-14)
+      description: >-
+        Earliest first. A claimed reminder is not returned again until it stays
+        unacknowledged for 1, 2, 4 … 60 minutes; after 10 attempts, or once the
+        event began more than 15 minutes ago, it is dropped.
       security: [{ internalToken: [] }]
       parameters:
         - name: limit
@@ -373,11 +377,12 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/Reminder" }
+        "400": { $ref: "#/components/responses/BadRequest" }
 
   /v1/internal/reminders/{id}/sent:
     post:
       tags: [internal-reminders]
-      summary: Acknowledge a delivered reminder
+      summary: Acknowledge a delivered reminder; repeating it changes nothing
       security: [{ internalToken: [] }]
       parameters:
         - name: id
@@ -648,7 +653,7 @@ components:
         date: { type: string, format: date }
         time: { type: [string, "null"], examples: ["15:00"] }
         description: { type: [string, "null"] }
-        remind_before_minutes: { type: [integer, "null"], description: "Only when the user asked (FR-14)." }
+        remind_before_minutes: { type: [integer, "null"], minimum: 0, maximum: 10080, description: "Only when the user asked (FR-14); 0: when the event begins. Needs time." }
 
     FinanceFields:
       type: object
@@ -732,11 +737,12 @@ components:
 
     Reminder:
       type: object
-      required: [id, tg_id, remind_at, title]
+      required: [id, tg_id, remind_at, title, event_date, event_time, days_until]
       properties:
         id: { type: string, format: uuid }
         tg_id: { type: integer, format: int64 }
         remind_at: { type: string, format: date-time }
         title: { type: string }
-        event_date: { type: string, format: date }
-        event_time: { type: [string, "null"] }
+        event_date: { type: string, format: date, description: "In the event's zone, like event_time." }
+        event_time: { type: string, examples: ["15:00"] }
+        days_until: { type: integer, description: "Days from today in the event's zone: 0 today, 1 tomorrow." }

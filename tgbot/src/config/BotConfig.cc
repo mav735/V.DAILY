@@ -44,6 +44,7 @@ BotConfig BotConfig::fromEnv() {
     cfg.getupdates_timeout_seconds =
         static_cast<int>(envPositive("GETUPDATES_TIMEOUT_SECONDS", cfg.getupdates_timeout_seconds));
     cfg.max_voice_bytes = envPositive("MAX_VOICE_BYTES", cfg.max_voice_bytes);
+    cfg.reminder_poll_seconds = static_cast<int>(envPositive("REMINDER_POLL_SECONDS", cfg.reminder_poll_seconds));
     return cfg;
 }
 

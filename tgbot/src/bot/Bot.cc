@@ -56,6 +56,11 @@ std::string itemLine(const Json::Value& item) {
     } else if (category == "calendar") {
         summary = f["title"].asString() + datePart(f["date"]);
         if (f["time"].isString()) summary += " " + f["time"].asString();
+        // FR-14: shown before saving, so a missed or misheard reminder is noticed.
+        if (f["remind_before_minutes"].isIntegral()) {
+            const int minutes = f["remind_before_minutes"].asInt();
+            summary += minutes == 0 ? ", напомню в это время" : ", напомню за " + formatMinutes(minutes);
+        }
     } else if (category == "food") {
         summary = f["description"].asString();
         // FR-18: an estimate, and said so.
@@ -109,6 +114,17 @@ std::string formatRubles(std::int64_t amount_minor) {
         out += std::to_string(kop);
     }
     return out + " ₽";
+}
+
+std::string formatMinutes(int minutes) {
+    std::string out;
+    const auto add = [&out](int n, const char* unit) {
+        if (n > 0) out += (out.empty() ? "" : " ") + std::to_string(n) + " " + unit;
+    };
+    add(minutes / (24 * 60), "дн");
+    add(minutes / 60 % 24, "ч");
+    add(minutes % 60, "мин");
+    return out;
 }
 
 std::string draftButtonData(char action, const std::string& draft_id) {

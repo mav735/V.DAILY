@@ -136,7 +136,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
     F["filters<br/>InternalAuthFilter, MiniAppAuthFilter"] --> C["controllers<br/>разбор запроса, ответ"]
-    C --> SV["services<br/>Intake, Draft, Entries, User"]
+    C --> SV["services<br/>Intake, Draft, Entries, Reminder, User"]
     SV --> R["repositories<br/>весь SQL"]
     SV --> CL["clients<br/>SpeechToText, EntryExtractor"]
     SV --> DM["domain<br/>категории, статусы, поля, промпт"]
@@ -158,7 +158,7 @@ flowchart TB
 | I04 | Распознавание речи (`stt`) | готово |
 | I05, I06 | Разбор на записи и категории моделью | готово |
 | I11 | Кнопки, ответы на вопросы, исправление словами | готово |
-| I07 | Отправка напоминаний: `reminders/due` и `reminders/{id}/sent` пока отвечают 501 | дальше |
+| I07 | Напоминания о событиях: бот присылает их в срок | готово |
 | — | Mini App: API готов, фронтенда нет, макеты в [`docs/design/figma/`](docs/design/figma) | не начато |
 
 ## Запуск
@@ -181,7 +181,7 @@ tmux new -d -s llm-relay "socat -d TCP-LISTEN:18082,bind=172.17.0.1,reuseaddr,fo
 
 Без модели сообщения получают «не получилось обработать», черновики не создаются.
 
-Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
+Бот запускается профилем: `docker compose --profile bot up --build -d`. Его переменные: `TELEGRAM_BOT_TOKEN`, `INTERNAL_API_SECRET` (те же, что у backend), `MINIAPP_URL` (HTTPS-адрес Mini App, пусто — без кнопки «Открыть V.DAILY»), необязательные `GETUPDATES_TIMEOUT_SECONDS` (50), `MAX_VOICE_BYTES` (1500000), `REMINDER_POLL_SECONDS` (15) — как часто проверять наступившие напоминания, `TELEGRAM_API_URL` (подменяется в тестах), `LOG_LEVEL`.
 
 Проверить весь путь в Telegram:
 
@@ -212,7 +212,7 @@ scripts/test-migrations.sh        # up -> down -> up и проверки схе�
 docker build -f docker/dockerfiles/tgbot-unit.Dockerfile -t vdaily-tgbot-unit . && docker run --rm vdaily-tgbot-unit
 scripts/test-api.sh               # API и бот на живом стеке: postgres -> migrate -> backend -> tgbot
 scripts/test-stt.sh               # сервис распознавания с настоящей моделью: точность и время на stt/tests/fixtures
-scripts/test-llm.sh               # разбор на записи с настоящей моделью: 51 сценарий через backend
+scripts/test-llm.sh               # разбор на записи с настоящей моделью: 57 сценариев через backend
 ```
 
 API-тесты лежат в `backend/tests/api/` и используют только стандартную библиотеку Python 3. Помощники в `vdaily.py`: вызовы `/v1/internal/*` с токеном бота, подписанный initData для `/v1/app/*`, SQL в тестовую БД. Один тест: `scripts/test-api.sh -k health`. Бот в тестах опрашивает фейковый Telegram (`compose.test.yml`, `fake_telegram.py`): тест кладёт в него апдейт и смотрит, какие вызовы Bot API сделал бот. Вместо настоящих моделей в этих тестах работают фейковый STT (`fake_stt.py`) и фейковая LLM (`fake_llm.py`): ответ задаётся содержимым «аудио», например `TEXT:Потратил 500 рублей`, и текстом сообщения, например `LLM:NONE` или `LLM:JSON {...}` с готовым ответом модели. Настоящую модель проверяет `scripts/test-stt.sh`: юнит-тесты HTTP-слоя сервиса, затем контейнер с моделью распознаёт фикстуры (записи из FLEURS и два настоящих голосовых из Telegram), и тест сверяет текст с эталоном и время с бюджетом NFR-02. Настоящую LLM проверяет `scripts/test-llm.sh` (в CI его нет — нужна модель): фразы дневника идут текстовыми сообщениями через backend, и тест сверяет предложенные записи, суммы и даты с ожидаемыми. Его стоит запускать после правки промпта `backend/resources/extract_prompt.txt` или смены модели; другую модель задают `VDAILY_LLM_URL`, `VDAILY_LLM_MODEL`, `VDAILY_LLM_API_KEY`, `VDAILY_LLM_THINKING`.

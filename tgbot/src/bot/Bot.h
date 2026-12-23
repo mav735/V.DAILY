@@ -86,6 +86,9 @@ std::string draftButtonData(char action, const std::string& draft_id);
 // "500 ₽", "499,90 ₽" from kopecks.
 std::string formatRubles(std::int64_t amount_minor);
 
+// "15 мин", "1 ч 30 мин", "1 дн" from a positive number of minutes.
+std::string formatMinutes(int minutes);
+
 // "2026-12-16" -> "16.12.2026"; anything else unchanged.
 std::string formatDate(const std::string& iso);
 

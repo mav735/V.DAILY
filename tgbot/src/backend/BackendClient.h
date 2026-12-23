@@ -22,6 +22,8 @@ class BackendClient : public BackendApi {
     Reply confirmDraft(std::int64_t tg_id, const std::string& draft_id) override;
     Reply correctDraft(std::int64_t tg_id, const std::string& draft_id) override;
     Reply cancelDraft(std::int64_t tg_id, const std::string& draft_id) override;
+    Reply dueReminders(int limit) override;
+    Reply reminderSent(const std::string& reminder_id) override;
 
    private:
     Reply send(const drogon::HttpRequestPtr& req, double timeout_sec);

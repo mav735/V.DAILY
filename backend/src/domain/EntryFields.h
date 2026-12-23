@@ -12,7 +12,8 @@ namespace vdaily::domain {
 
 // Field rules of the five categories (SRS 2.4, docs/api/openapi.yaml EntryFields).
 //
-//   calendar  title*, date*, time, description, remind_before_minutes (needs time)
+//   calendar  title*, date*, time, description, remind_before_minutes (needs time;
+//             0: when the event begins)
 //   finance   amount_minor* (> 0, kopecks), category* (expense category code),
 //             date*, currency (RUB only), description
 //   food      description*, date*, meal_type, quantity, kcal, protein_g, fat_g,

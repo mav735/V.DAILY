@@ -14,10 +14,11 @@ not age. Each case:
            the last one is checked
 The first 22 were used to tune backend/resources/extract_prompt.txt; the
 held-out ones were written after it and never used to tune it; neither
-were the follow-ups.
+were the follow-ups. The reminder phrases of I07 close each group.
 """
 
 import datetime as dt
+import zoneinfo
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -49,6 +50,18 @@ class Dates:
         year = self.today.year
         d = dt.date(year, month, day)
         return (d if d >= self.today else dt.date(year + 1, month, day)).isoformat()
+
+
+def in_minutes(minutes):
+    """HH:MM that many minutes from now in Europe/Moscow, give or take 3."""
+    def near(v):
+        if not isinstance(v, str):
+            return False
+        now = dt.datetime.now(zoneinfo.ZoneInfo("Europe/Moscow"))
+        said = int(v[:2]) * 60 + int(v[3:5])
+        off = (said - now.hour * 60 - now.minute - minutes) % 1440
+        return min(off, 1440 - off) <= 3
+    return near
 
 
 def between(lo, hi):
@@ -122,6 +135,13 @@ def cases(d):
          "expect": {"calendar.date": d.month_day(12, 25), "calendar.time": "10:00"}},
         {"text": "Обед в столовой 450 рублей: суп и котлета с пюре", "cats": ["finance", "food"],
          "expect": {"finance.amount_minor": 45000, "food.meal_type": "lunch"}},
+        # FR-14: "напомни в 10" is an event with a reminder at that very time.
+        {"text": "Напомни завтра в 10 утра позвонить маме", "cats": ["calendar"],
+         "expect": {"calendar.date": d.iso(1), "calendar.time": "10:00", "calendar.remind_before_minutes": 0,
+                    "calendar.title": has("мам")}},
+        {"text": "Завтра в 12:00 созвон с Леной, напомни", "cats": ["calendar"],
+         "expect": {"calendar.date": d.iso(1), "calendar.time": "12:00", "calendar.remind_before_minutes": 0}},
+        {"text": "Напомни купить хлеб", "cats": ["task"], "expect": {"task.text": has("хлеб")}},
     ]
     held_out = [
         {"text": "В понедельник в 9:30 планёрка, напомни за 15 минут", "cats": ["calendar"],
@@ -161,6 +181,11 @@ def cases(d):
          "expect": {"calendar.date": d.iso(1), "finance.amount_minor": 50000, "finance.category": "transport"}},
         {"text": "Потратил на такси", "cats": ["finance"], "status": "clarifying",
          "expect": {"finance.amount_minor": absent, "finance.category": "transport"}},
+        {"text": "Напомни через 20 минут выключить духовку", "cats": ["calendar"],
+         "expect": {"calendar.date": one_of(d.iso(), d.iso(1)), "calendar.time": in_minutes(20),
+                    "calendar.remind_before_minutes": 0}},
+        {"text": "В воскресенье в 14:20 вылет в Сочи, напомни за три часа", "cats": ["calendar"],
+         "expect": {"calendar.date": d.next("sun"), "calendar.time": "14:20", "calendar.remind_before_minutes": 180}},
     ]
     followups = [
         # FR-10: the answer fills the question; "не помню" invents nothing.
@@ -190,5 +215,9 @@ def cases(d):
         {"text": "Обед: салат и суп", "then": [("correct", "это был ужин")], "cats": ["food"],
          "expect": {"food.meal_type": "dinner", "food.description": has("салат", "суп")}},
         {"text": "Заплатил за интернет 700", "then": [("correct", "убери всё")], "status": "cancelled"},
+        # FR-14: a reminder needs the event's time, so it is asked for.
+        {"text": "Послезавтра день рождения мамы, напомни за день", "then": [("answer", "в 12 дня")],
+         "cats": ["calendar"], "status": "proposed",
+         "expect": {"calendar.date": d.iso(2), "calendar.time": "12:00", "calendar.remind_before_minutes": 1440}},
     ]
     return tuned, held_out, followups

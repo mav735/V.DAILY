@@ -14,6 +14,7 @@ struct BotConfig {
     std::string miniapp_url;                                // MINIAPP_URL, https, optional
     int getupdates_timeout_seconds{50};                     // GETUPDATES_TIMEOUT_SECONDS
     std::int64_t max_voice_bytes{1'500'000};                // MAX_VOICE_BYTES
+    int reminder_poll_seconds{15};                          // REMINDER_POLL_SECONDS
 
     // Throws std::invalid_argument naming the bad variable.
     static BotConfig fromEnv();
