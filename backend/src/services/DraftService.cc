@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "domain/EntryFields.h"
+#include "repositories/AnalyticsRepository.h"
 #include "repositories/Commit.h"
 #include "repositories/DraftsRepository.h"
 #include "repositories/EntriesRepository.h"
@@ -13,6 +14,7 @@ namespace vdaily::services {
 namespace {
 
 using domain::DraftStatus;
+using repositories::AnalyticsRepository;
 using repositories::DraftsRepository;
 using repositories::EntriesRepository;
 
@@ -45,6 +47,37 @@ Json::Value mergeFields(const domain::DraftItem& item, domain::Category target, 
         if (!date.empty()) kept["date"] = date;
     }
     return kept;
+}
+
+// What confirm saves: the draft's items with checked fields, or why it may not.
+struct ReadyItems {
+    DraftService::Error error{DraftService::Error::None};
+    std::vector<domain::DraftItem> items;
+    std::vector<std::string> details;
+};
+
+ReadyItems readyToSave(const domain::Draft& draft, const std::optional<domain::User>& user) {
+    using Error = DraftService::Error;
+    // «Сохранить как есть» after «Исправить»: the entries were complete when proposed.
+    const bool correcting = draft.status == DraftStatus::Clarifying &&
+                            draft.question["field"].asString() == domain::kCorrectionField;
+    if ((draft.status != DraftStatus::Proposed && !correcting) || draft.items.empty()) {
+        return {Error::NotEditable, {}, {}};
+    }
+    if (draft.expired) return {Error::Expired, {}, {}};
+    ReadyItems ready;
+    for (const auto& item : draft.items) {
+        auto check = domain::checkFields(item.category, item.fields);
+        if (!check.ok()) return {Error::InvalidFields, {}, check.errors};
+        if (!check.missing.empty()) return {Error::Incomplete, {}, check.missing};
+        if (item.category == domain::Category::Calendar && !(user && user->timezone)) {
+            return {Error::TimezoneRequired, {}, {}};
+        }
+        domain::DraftItem saved = item;
+        saved.fields = std::move(check.fields);
+        ready.items.push_back(std::move(saved));
+    }
+    return ready;
 }
 
 }  // namespace
@@ -107,6 +140,8 @@ drogon::Task<DraftService::DraftResult> DraftService::patchItemIn(std::shared_pt
     }
 
     co_await drafts.updateItem(draft->user_id, draft->id, item->id, target, check.fields, check.missing);
+    AnalyticsRepository analytics{trans};
+    co_await analytics.recordItems(draft->user_id, draft->id, AnalyticsRepository::ItemEvent::Edited);
     auto updated = co_await drafts.find(draft_id, tg_id);
     co_return DraftResult{Error::None, std::move(updated), {}};
 }
@@ -124,7 +159,19 @@ drogon::Task<DraftService::DraftResult> DraftService::correct(std::string draft_
     co_return DraftResult{Error::None, std::move(updated), {}};
 }
 
+drogon::Task<void> DraftService::recordConfirmed(std::string draft_id, std::int64_t tg_id) {
+    DraftsRepository drafts{db_};
+    repositories::UsersRepository users{db_};
+    const auto draft = co_await drafts.find(draft_id, tg_id);
+    if (!draft) co_return;
+    const auto user = co_await users.findByTgId(tg_id);
+    if (readyToSave(*draft, user).error != Error::None) co_return;
+    AnalyticsRepository analytics{db_};
+    co_await analytics.recordItems(draft->user_id, draft->id, AnalyticsRepository::ItemEvent::Confirmed);
+}
+
 drogon::Task<DraftService::ConfirmResult> DraftService::confirm(std::string draft_id, std::int64_t tg_id) {
+    co_await recordConfirmed(draft_id, tg_id);
     auto trans = co_await db_->newTransactionCoro();
     std::shared_ptr<drogon::orm::DbClient> client = trans;
     std::optional<ConfirmResult> result;
@@ -157,36 +204,20 @@ drogon::Task<DraftService::ConfirmResult> DraftService::confirmIn(std::shared_pt
         auto ids = co_await entries.savedEntryIds(draft->user_id, draft->id);
         co_return ConfirmResult{Error::None, std::move(ids), {}};
     }
-    // «Сохранить как есть» after «Исправить»: the entries were complete when proposed.
-    const bool correcting = draft->status == DraftStatus::Clarifying &&
-                            draft->question["field"].asString() == domain::kCorrectionField;
-    if ((draft->status != DraftStatus::Proposed && !correcting) || draft->items.empty()) {
-        co_return ConfirmResult{Error::NotEditable, {}, {}};
-    }
-    if (draft->expired) co_return ConfirmResult{Error::Expired, {}, {}};
-
     const auto user = co_await users.findByTgId(tg_id);
-    std::vector<domain::DraftItem> ready;
-    for (const auto& item : draft->items) {
-        auto check = domain::checkFields(item.category, item.fields);
-        if (!check.ok()) co_return ConfirmResult{Error::InvalidFields, {}, check.errors};
-        if (!check.missing.empty()) co_return ConfirmResult{Error::Incomplete, {}, check.missing};
-        if (item.category == domain::Category::Calendar && !(user && user->timezone)) {
-            co_return ConfirmResult{Error::TimezoneRequired, {}, {}};
-        }
-        domain::DraftItem saved = item;
-        saved.fields = std::move(check.fields);
-        ready.push_back(std::move(saved));
-    }
+    auto ready = readyToSave(*draft, user);
+    if (ready.error != Error::None) co_return ConfirmResult{ready.error, {}, std::move(ready.details)};
 
     std::vector<std::string> ids;
-    for (auto& item : ready) {
+    for (auto& item : ready.items) {
         const std::optional<std::string> zone = user ? user->timezone : std::nullopt;
         auto id = co_await entries.insertFromItem(draft->user_id, std::move(item), zone);
         ids.push_back(std::move(id));
     }
     const bool moved = co_await drafts.markSaved(draft->user_id, draft->id);
     if (!moved) co_return ConfirmResult{Error::NotEditable, {}, {}};
+    AnalyticsRepository analytics{trans};
+    co_await analytics.recordItems(draft->user_id, draft->id, AnalyticsRepository::ItemEvent::Saved);
     co_return ConfirmResult{Error::None, std::move(ids), {}};
 }
 
@@ -197,6 +228,8 @@ drogon::Task<DraftService::DraftResult> DraftService::cancel(std::string draft_i
     if (draft->status == DraftStatus::Cancelled) co_return DraftResult{Error::None, std::move(draft), {}};
     const bool cancelled = co_await drafts.markCancelled(draft->user_id, draft->id);
     if (!cancelled) co_return DraftResult{Error::NotEditable, {}, {}};
+    AnalyticsRepository analytics{db_};
+    co_await analytics.recordItems(draft->user_id, draft->id, AnalyticsRepository::ItemEvent::Cancelled);
     auto updated = co_await drafts.find(draft_id, tg_id);
     co_return DraftResult{Error::None, std::move(updated), {}};
 }

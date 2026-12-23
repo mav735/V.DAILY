@@ -74,6 +74,11 @@ class DraftService {
     drogon::Task<std::size_t> purgeExpired();
 
    private:
+    // FR-24: M-04 counts entries the user confirmed that were never saved, so
+    // the press is recorded on its own, before the transaction that saves
+    // them. Nothing is recorded when confirm is going to refuse.
+    drogon::Task<void> recordConfirmed(std::string draft_id, std::int64_t tg_id);
+
     // The work of patchItem / confirm inside `trans`. They never commit or
     // roll back: the public methods do, after these return and drop `trans`.
     static drogon::Task<DraftResult> patchItemIn(std::shared_ptr<drogon::orm::DbClient> trans, std::string draft_id,

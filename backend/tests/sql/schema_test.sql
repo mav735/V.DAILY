@@ -146,6 +146,17 @@ DO $$ BEGIN
     END IF;
 END $$;
 
+-- FR-24: an event of each kind once per proposed entry; others may repeat.
+INSERT INTO analytics_events (user_id, kind, draft_item_id) VALUES
+    ('00000000-0000-0000-0000-00000000000a', 'item_confirmed', '00000000-0000-0000-0000-0000000000a1'),
+    ('00000000-0000-0000-0000-00000000000a', 'item_saved', '00000000-0000-0000-0000-0000000000a1'),
+    ('00000000-0000-0000-0000-00000000000a', 'draft_failed', NULL),
+    ('00000000-0000-0000-0000-00000000000a', 'draft_failed', NULL);
+SELECT pg_temp.expect_violation(
+    $q$INSERT INTO analytics_events (user_id, kind, draft_item_id)
+       VALUES ('00000000-0000-0000-0000-00000000000a', 'item_saved', '00000000-0000-0000-0000-0000000000a1')$q$,
+    'second item_saved event for one entry');
+
 -- FR-21 / NFR-08: "Today" of user A sees exactly A's dated entries of that day.
 DO $$ BEGIN
     IF (SELECT count(*) FROM entries e JOIN users u ON u.id = e.user_id
